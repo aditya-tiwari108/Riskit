@@ -30,3 +30,25 @@ it('completes seeded games without getting stuck', () => {
     expect(state.winner).toBeTruthy();
   }
 });
+
+it('completes games with different house rules and player counts', () => {
+  for (let scenario = 0; scenario < 12; scenario++) {
+    let seed = scenario * 7919 + 17;
+    const random = (max: number) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return Math.floor(seed / 0x100000000 * max); };
+    const playerCount = 2 + scenario % 3;
+    const settings = { ...defaultSettings, allowBots: true, maxPlayers: playerCount,
+      auction: (scenario & 1) !== 0, mortgage: (scenario & 2) !== 0,
+      evenBuild: (scenario & 4) !== 0, vacationCash: (scenario & 8) !== 0,
+      doubleSetRent: scenario % 2 === 0, noRentInJail: scenario % 3 === 0 };
+    const players = Array.from({ length: playerCount }, (_, index) => ({ id: `bot-${index}`, name: `Bot ${index}`, isBot: true }));
+    let state = newGame(classicMap, settings, players, random);
+    for (let steps = 0; steps < 15000 && state.phase !== 'finished'; steps++) {
+      const actor = state.phase === 'debt' ? state.debt!.playerId : state.phase === 'auction' ? state.auction!.turn : state.phase === 'trade' ? state.trade!.to : state.players[state.current].id;
+      const next = stepBot(state, actor, random);
+      if (!next) throw new Error(`Scenario ${scenario}: bot stopped during ${state.phase}.`);
+      state = next;
+    }
+    expect(state.phase, `scenario ${scenario}`).toBe('finished');
+    expect(state.players.filter((player) => !player.bankrupt)).toHaveLength(1);
+  }
+});
