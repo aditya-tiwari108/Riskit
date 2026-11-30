@@ -12,6 +12,7 @@ export function validateMap(map: BoardMap): string[] {
   if (map.version !== 1) errors.push('This map version is not supported.');
   if (map.spaces.length !== 40) errors.push('The board must have 40 spaces.');
   if (map.spaces[0]?.type !== 'start') errors.push('The first space must be Start.');
+  if (map.spaces[10]?.type !== 'jail' || map.spaces[20]?.type !== 'parking' || map.spaces[30]?.type !== 'go-to-jail') errors.push('Jail, Vacation and Go to jail must be on their board corners.');
   for (const type of ['start', 'jail', 'parking', 'go-to-jail'] as const) {
     if (map.spaces.filter((space) => space.type === type).length !== 1) errors.push(`The board needs exactly one ${type} space.`);
   }

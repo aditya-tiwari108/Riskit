@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { classicMap } from './classic-map';
 import { defaultSettings } from './types';
-import { auctionAction, buyProperty, declineProperty, endTurn, newGame, roll, settleDebt } from './turns';
+import { auctionAction, buyProperty, declineProperty, drawCard, endTurn, newGame, roll, settleDebt, useJailCard } from './turns';
 
-const fresh = () => newGame(classicMap, defaultSettings, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]);
+const fresh = () => newGame(classicMap, { ...defaultSettings, randomizeOrder: false }, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]);
 describe('turn foundations', () => {
+  it('shuffles the starting order when selected', () => {
+    const game = newGame(classicMap, defaultSettings, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], () => 0);
+    expect(game.players.map((player) => player.id)).toEqual(['b', 'a']);
+  });
   it('lets the current player buy a landed property without modifying the previous state', () => {
     const initial = fresh();
     const landed = roll(initial, 'a', [1, 2]);
@@ -60,5 +64,29 @@ describe('turn foundations', () => {
   it('rejects rolls from the wrong player and invalid dice', () => {
     expect(() => roll(fresh(), 'b', [1, 2])).toThrow();
     expect(() => roll(fresh(), 'a', [0, 7])).toThrow();
+  });
+  it('holds a jail card outside the deck until it is used', () => {
+    const game = fresh();
+    game.phase = 'card'; game.pendingDeck = 'chance';
+    game.deckOrder.chance = ['release'];
+    const drawn = drawCard(game, 'a');
+    expect(drawn.players[0].jailCards).toHaveLength(1);
+    expect(drawn.deckOrder.chance).toEqual([]);
+    drawn.phase = 'roll'; drawn.players[0].inJail = true;
+    const used = useJailCard(drawn, 'a', 0);
+    expect(used.players[0].inJail).toBe(false);
+    expect(used.deckOrder.chance).toEqual(['release']);
+  });
+  it('pauses a card payment for a debtor and resumes after settlement', () => {
+    const game = fresh();
+    game.phase = 'card'; game.pendingDeck = 'community';
+    game.deckOrder.community = ['birthday']; game.players[1].cash = 0;
+    const owing = drawCard(game, 'a');
+    expect(owing.phase).toBe('debt');
+    expect(owing.debt?.playerId).toBe('b');
+    owing.players[1].cash = 10;
+    const settled = settleDebt(owing, 'b');
+    expect(settled.phase).toBe('end');
+    expect(settled.players[0].cash).toBe(1510);
   });
 });
