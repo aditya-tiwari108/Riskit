@@ -7,7 +7,7 @@ export type Space = (
   | { id: string; type: 'utility'; name: string; price: number; multipliers?: [number, number] }
   | { id: string; type: 'tax'; name: string; amount: number }
   | { id: string; type: 'card'; name: string; deckId: string }
-) & { flag?: string };
+) & { flag?: string; tileColor?: string };
 
 export type CardEffect =
   | { type: 'collect' | 'pay'; amount: number }

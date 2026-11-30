@@ -12,7 +12,7 @@ Dice and movement, passing start, purchasing and rent, color sets, houses and ho
 
 ## Maps
 
-A map is a versioned data document, validated before it can be selected. The editor allows customization of spaces, property names and economics, station rent schedules, utility dice multipliers, color sets, cards, flags, and board appearance, subject to the game engine's supported mechanics. A game uses a snapshot of the map, not a live reference. Older maps without custom station or utility values retain classic defaults.
+A map is a versioned data document, validated before it can be selected. The editor allows customization of spaces, property names and economics, station rent schedules, utility dice multipliers, color sets, cards, flags, individual tile colors, and board appearance, subject to the game engine's supported mechanics. A game uses a snapshot of the map, not a live reference. Older maps without custom station or utility values retain classic defaults.
 
 ## Proposed architecture
 

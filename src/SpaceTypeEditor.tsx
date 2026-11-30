@@ -4,7 +4,7 @@ type EditableType = 'property' | 'station' | 'utility' | 'tax' | 'card';
 export function SpaceTypeEditor({ space, map, onChange }: { space: Space; map: BoardMap; onChange: (space: Space) => void }) {
   if (!['property', 'station', 'utility', 'tax', 'card'].includes(space.type)) return <p className="editor-note">This corner has a fixed role on the board.</p>;
   const convert = (type: EditableType): Space => {
-    const base = { id: space.id, name: space.name, flag: space.flag };
+    const base = { id: space.id, name: space.name, flag: space.flag, tileColor: space.tileColor };
     switch (type) {
       case 'property': return { ...base, type, setId: map.sets[0]?.id ?? '', price: 100, rent: [6, 30, 90, 270, 400, 550] };
       case 'station': return { ...base, type, price: 200 };
