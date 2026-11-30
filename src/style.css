@@ -17,3 +17,4 @@ body{background:var(--page);color:var(--ink)}.topbar,.home-footer{border-color:v
 .space-select{display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--muted);font-size:12px;font-weight:700}.space-select select{min-width:0;max-width:70%;background:var(--raised);color:var(--ink);border:1px solid #4a4861;border-radius:7px;padding:10px}
 .space-details p{font-size:12px;color:var(--muted);margin-top:12px}.space-details dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin:12px 0 0}.space-details dl div{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted)}.space-details dd{margin:0;color:var(--ink);font-weight:700}
 .board-center,.game-center,.game-center p{color:var(--board-text)}
+.remove-bot{margin-left:auto;font-size:11px}

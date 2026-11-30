@@ -9,6 +9,7 @@ class MemoryStore implements RoomStore {
   async create(room: StoredRoom) { this.room = structuredClone(room); }
   async load(id: string) { return this.room?.id === id ? structuredClone(this.room) : null; }
   async listPublic() { return []; }
+  async leaveLobby() { throw new Error('Not used in this test'); }
   async join(id: string, userId: string, name: string, inviteHash: string | null) {
     const room = this.room;
     if (!room || room.id !== id || (room.settings.privateRoom && room.inviteHash !== inviteHash)) throw new Error('Access denied');

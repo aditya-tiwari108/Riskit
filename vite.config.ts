@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import { MemoryRoomStore } from './src/server/memory-store';
-import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, listPublicRooms, startRoom } from './src/server/rooms';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, leaveLobby, listPublicRooms, removeBot, startRoom } from './src/server/rooms';
 
 // This opt-in development middleware is never part of the production application.
 export default defineConfig({
@@ -22,7 +22,9 @@ export default defineConfig({
             case 'join': result = await joinRoom(store, user, body.roomId, body.name, body.secret); break;
             case 'get': result = await getRoom(store, user, body.roomId); break;
             case 'list': result = await listPublicRooms(store); break;
+            case 'leave-lobby': result = await leaveLobby(store, user, body.roomId); break;
             case 'add-bot': result = await addBot(store, user, body.roomId, body.name, body.requestId); break;
+            case 'remove-bot': result = await removeBot(store, user, body.roomId, body.seatId, body.requestId); break;
             case 'start': result = await startRoom(store, user, body.roomId, body.requestId); break;
             case 'act': result = await actInRoom(store, user, body.roomId, body.version, body.requestId, body.command); break;
             case 'continue-bots': result = await continueBots(store, user, body.roomId, body.version, body.requestId); break;

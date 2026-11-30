@@ -14,6 +14,7 @@ export interface RoomStore {
   create(room: StoredRoom): Promise<void>;
   load(id: string): Promise<StoredRoom | null>;
   join(id: string, userId: string, name: string, inviteHash: string | null): Promise<StoredRoom>;
+  leaveLobby(id: string, userId: string): Promise<void>;
   listPublic(): Promise<PublicRoom[]>;
   compareAndSwap(id: string, expectedVersion: number, next: StoredRoom, requestId: string): Promise<'saved' | 'conflict' | 'duplicate'>;
 }
@@ -59,11 +60,28 @@ export async function getRoom(store: RoomStore, userId: string, id: string) {
 }
 export async function listPublicRooms(store: RoomStore) { return store.listPublic(); }
 
+export async function leaveLobby(store: RoomStore, userId: string, id: string) {
+  const { room } = requireMember(await store.load(id), userId);
+  if (room.status !== 'lobby') throw new Error('The game has already started.');
+  await store.leaveLobby(id, userId);
+  return { left: true };
+}
+
 export async function addBot(store: RoomStore, userId: string, id: string, name: unknown, requestId: string) {
   requestIdSchema.parse(requestId);
   const { room } = requireMember(await store.load(id), userId);
   if (room.hostId !== userId || room.status !== 'lobby' || !room.settings.allowBots || room.seats.length >= room.settings.maxPlayers) throw new Error('A bot cannot join this room.');
   const next = { ...room, seats: [...room.seats, { id: crypto.randomUUID(), userId: null, name: nicknameSchema.parse(name), isBot: true }], version: room.version + 1 };
+  const result = await store.compareAndSwap(id, room.version, next, requestId);
+  if (result !== 'saved') throw new Error('The room changed; refresh and try again.');
+  return safeRoom(next, userId);
+}
+
+export async function removeBot(store: RoomStore, userId: string, id: string, seatId: string, requestId: string) {
+  requestIdSchema.parse(requestId);
+  const { room } = requireMember(await store.load(id), userId);
+  if (room.hostId !== userId || room.status !== 'lobby' || !room.seats.some((seat) => seat.id === seatId && seat.isBot)) throw new Error('This bot cannot be removed.');
+  const next = { ...room, seats: room.seats.filter((seat) => seat.id !== seatId), version: room.version + 1 };
   const result = await store.compareAndSwap(id, room.version, next, requestId);
   if (result !== 'saved') throw new Error('The room changed; refresh and try again.');
   return safeRoom(next, userId);

@@ -103,6 +103,27 @@ begin
 end;
 $$;
 
+create or replace function public.riskit_leave_lobby(p_room_id uuid, p_user_id uuid)
+returns void language plpgsql security invoker set search_path = '' as $$
+declare current_room jsonb; current_version bigint; remaining jsonb; next_host text;
+begin
+  select r.room, r.version into current_room, current_version from public.riskit_rooms r where r.id = p_room_id for update;
+  if current_room is null or current_room->>'status' <> 'lobby' or not exists (select 1 from public.riskit_members m where m.room_id = p_room_id and m.user_id = p_user_id) then raise exception 'Room unavailable'; end if;
+  select coalesce(jsonb_agg(item.value order by item.ordinality), '[]'::jsonb) into remaining
+    from jsonb_array_elements(current_room->'seats') with ordinality as item(value, ordinality)
+    where item.value->>'userId' is distinct from p_user_id::text;
+  select item.value->>'userId' into next_host from jsonb_array_elements(remaining) with ordinality as item(value, ordinality)
+    where item.value->>'userId' is not null order by item.ordinality limit 1;
+  if next_host is null then delete from public.riskit_rooms where id = p_room_id; return; end if;
+  current_room := jsonb_set(current_room, '{seats}', remaining);
+  if current_room->>'hostId' = p_user_id::text then current_room := jsonb_set(current_room, '{hostId}', to_jsonb(next_host)); end if;
+  current_room := jsonb_set(current_room, '{version}', to_jsonb(current_version + 1));
+  delete from public.riskit_members where room_id = p_room_id and user_id = p_user_id;
+  update public.riskit_rooms set room = current_room, host_id = (current_room->>'hostId')::uuid, version = current_version + 1, updated_at = now() where id = p_room_id;
+  update public.riskit_updates set version = current_version + 1, updated_at = now() where room_id = p_room_id;
+end;
+$$;
+
 create or replace function public.riskit_list_public_rooms()
 returns jsonb language sql stable security invoker set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object(
@@ -123,6 +144,8 @@ revoke all on function public.riskit_create_room(jsonb), public.riskit_join_room
 grant execute on function public.riskit_create_room(jsonb), public.riskit_join_room(uuid, uuid, text, text), public.riskit_save_room(uuid, bigint, jsonb, uuid) to service_role;
 revoke all on function public.riskit_list_public_rooms() from public, anon, authenticated;
 grant execute on function public.riskit_list_public_rooms() to service_role;
+revoke all on function public.riskit_leave_lobby(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.riskit_leave_lobby(uuid, uuid) to service_role;
 
 -- Only the version notification is replicated; the secret room state is never broadcast.
 do $$

@@ -30,9 +30,15 @@ it('enforces room privacy and atomic join/version checks in PostgreSQL', async (
     expect(duplicate.rows[0].result).toBe('duplicate');
     const conflict = await db.query<{ result: string }>('select public.riskit_save_room($1::uuid,$2,$3::jsonb,$4::uuid) as result', [roomId, 1, JSON.stringify(next), '30000000-0000-4000-8000-000000000002']);
     expect(conflict.rows[0].result).toBe('conflict');
+    const otherRoomId = '20000000-0000-4000-8000-000000000002';
+    await db.query('select public.riskit_create_room($1::jsonb)', [JSON.stringify({ ...room, id: otherRoomId })]);
+    await db.query('select public.riskit_join_room($1::uuid,$2::uuid,$3,$4)', [otherRoomId, guest, 'Guest', 'secret-hash']);
+    await db.query('select public.riskit_leave_lobby($1::uuid,$2::uuid)', [otherRoomId, host]);
+    const transferred = await db.query<{ room: { hostId: string } }>('select room from public.riskit_rooms where id=$1::uuid', [otherRoomId]);
+    expect(transferred.rows[0].room.hostId).toBe(guest);
     await db.exec('reset role; set role authenticated');
     await db.exec(`set request.jwt.claim.sub = '${guest}'`);
-    expect((await db.query('select * from public.riskit_updates')).rows).toHaveLength(1);
+    expect((await db.query('select * from public.riskit_updates')).rows).toHaveLength(2);
     await expect(db.query('select * from public.riskit_rooms')).rejects.toThrow();
     await db.exec(`set request.jwt.claim.sub = '${outsider}'`);
     expect((await db.query('select * from public.riskit_updates')).rows).toHaveLength(0);

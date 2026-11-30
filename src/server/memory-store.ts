@@ -18,6 +18,15 @@ export class MemoryRoomStore implements RoomStore {
     }
     return structuredClone(room);
   }
+  async leaveLobby(id: string, userId: string) {
+    const room = this.rooms.get(id);
+    if (!room || room.status !== 'lobby' || !room.seats.some((seat) => seat.userId === userId)) throw new Error('Room unavailable.');
+    room.seats = room.seats.filter((seat) => seat.userId !== userId);
+    const nextHost = room.seats.find((seat) => !seat.isBot && seat.userId);
+    if (!nextHost) { this.rooms.delete(id); return; }
+    if (room.hostId === userId) room.hostId = nextHost.userId!;
+    room.version++;
+  }
   async compareAndSwap(id: string, version: number, next: StoredRoom, requestId: string) {
     const key = `${id}:${requestId}`;
     if (this.requests.has(key)) return 'duplicate' as const;

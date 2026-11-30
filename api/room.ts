@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, listPublicRooms, startRoom } from '../src/server/rooms';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, leaveLobby, listPublicRooms, removeBot, startRoom } from '../src/server/rooms';
 import { SupabaseRoomStore } from '../src/server/supabase-store';
 
 const uuid = z.string().uuid();
@@ -9,7 +9,9 @@ const bodySchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('join'), roomId: uuid, name: z.string(), secret: z.string().nullable() }),
   z.strictObject({ type: z.literal('get'), roomId: uuid }),
   z.strictObject({ type: z.literal('list') }),
+  z.strictObject({ type: z.literal('leave-lobby'), roomId: uuid }),
   z.strictObject({ type: z.literal('add-bot'), roomId: uuid, name: z.string(), requestId: uuid }),
+  z.strictObject({ type: z.literal('remove-bot'), roomId: uuid, seatId: uuid, requestId: uuid }),
   z.strictObject({ type: z.literal('start'), roomId: uuid, requestId: uuid }),
   z.strictObject({ type: z.literal('act'), roomId: uuid, version: z.number().int().min(0), requestId: uuid, command: z.unknown() }),
   z.strictObject({ type: z.literal('continue-bots'), roomId: uuid, version: z.number().int().min(0), requestId: uuid }),
@@ -40,7 +42,9 @@ export default {
         case 'join': return json(await joinRoom(store, user, payload.roomId, payload.name, payload.secret));
         case 'get': return json(await getRoom(store, user, payload.roomId));
         case 'list': return json(await listPublicRooms(store));
+        case 'leave-lobby': return json(await leaveLobby(store, user, payload.roomId));
         case 'add-bot': return json(await addBot(store, user, payload.roomId, payload.name, payload.requestId));
+        case 'remove-bot': return json(await removeBot(store, user, payload.roomId, payload.seatId, payload.requestId));
         case 'start': return json(await startRoom(store, user, payload.roomId, payload.requestId));
         case 'act': return json(await actInRoom(store, user, payload.roomId, payload.version, payload.requestId, payload.command));
         case 'continue-bots': return json(await continueBots(store, user, payload.roomId, payload.version, payload.requestId));

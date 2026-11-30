@@ -27,6 +27,10 @@ export class SupabaseRoomStore implements RoomStore {
     if (error || !data) throw new Error('Room unavailable or invitation invalid.');
     return data as StoredRoom;
   }
+  async leaveLobby(id: string, userId: string): Promise<void> {
+    const { error } = await this.db.rpc('riskit_leave_lobby', { p_room_id: id, p_user_id: userId });
+    if (error) throw new Error('Could not leave the room.');
+  }
 
   async compareAndSwap(id: string, expectedVersion: number, next: StoredRoom, requestId: string): Promise<'saved' | 'conflict' | 'duplicate'> {
     const { data, error } = await this.db.rpc('riskit_save_room', { p_room_id: id, p_expected_version: expectedVersion, p_room: next, p_request_id: requestId });
