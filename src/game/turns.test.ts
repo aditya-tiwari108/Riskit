@@ -89,6 +89,15 @@ describe('turn foundations', () => {
     expect(settled.phase).toBe('end');
     expect(settled.players[0].cash).toBe(1510);
   });
+  it('applies the special utility rent using a new server-generated roll', () => {
+    const game = fresh();
+    game.players[0].position = 7; game.phase = 'card'; game.pendingDeck = 'chance';
+    game.deckOrder.chance = ['utility-trip']; game.holdings.electric.owner = 'b';
+    const result = drawCard(game, 'a', () => 2);
+    expect(result.players[0].position).toBe(12);
+    expect(result.players[0].cash).toBe(1440);
+    expect(result.players[1].cash).toBe(1560);
+  });
   it('requires the recipient to accept a trade and collects mortgage interest', () => {
     const game = fresh();
     game.holdings.cobbler = { owner: 'a', buildings: 0, mortgaged: true };
@@ -99,6 +108,14 @@ describe('turn foundations', () => {
     expect(traded.players[0].cash).toBe(1520);
     expect(traded.players[1].cash).toBe(1477);
     expect(traded.phase).toBe('roll');
+  });
+  it('lets a debtor sell an unmortgaged property to raise cash before settling', () => {
+    const game = fresh(); game.players[0].cash = 0; game.holdings.cobbler.owner = 'a';
+    const owing = roll(game, 'a', [1, 3]);
+    const offer = proposeTrade(owing, 'a', { to: 'b', giveCash: 0, receiveCash: 200, giveProperties: ['cobbler'], receiveProperties: [], giveCards: [], receiveCards: [] });
+    const sold = respondToTrade(offer, 'b', true);
+    expect(sold.phase).toBe('debt');
+    expect(settleDebt(sold, 'a').phase).toBe('end');
   });
   it('auctions a bankrupt player’s bank-owned properties before moving to the next turn', () => {
     const game = newGame(classicMap, { ...defaultSettings, randomizeOrder: false }, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }]);

@@ -1,10 +1,18 @@
-import { auctionAction, buyProperty, changeBuilding, changeMortgage, declareBankruptcy, declineProperty, drawCard, endTurn, respondToTrade, roll, secureRandomInt, sellSetBuildings, settleDebt, useJailCard, type GameState } from './turns';
+import { auctionAction, buyProperty, changeBuilding, changeMortgage, declareBankruptcy, declineProperty, drawCard, endTurn, proposeTrade, respondToTrade, roll, secureRandomInt, sellSetBuildings, settleDebt, useJailCard, type GameState } from './turns';
 
 /** One deterministic decision at a time; the authoritative server invokes this only for bot seats. */
 export function stepBot(state: GameState, botId: string, randomInt: (max: number) => number = secureRandomInt): GameState | null {
   const player = state.players.find((item) => item.id === botId);
   if (!player || player.bankrupt || !player.isBot) return null;
-  if (state.phase === 'trade' && state.trade?.to === botId) return respondToTrade(state, botId, false);
+  if (state.phase === 'trade' && state.trade?.to === botId) {
+    const offer = state.trade;
+    const askingValue = offer.receiveProperties.reduce((total, id) => {
+      const space = state.map.spaces.find((item) => item.id === id);
+      return total + (space && 'price' in space ? space.price : 0);
+    }, 0);
+    const accept = !offer.giveProperties.length && !offer.giveCards.length && !offer.receiveCards.length && offer.receiveCash === 0 && offer.giveCash >= askingValue * 1.5;
+    return respondToTrade(state, botId, accept);
+  }
   if (state.phase === 'auction' && state.auction?.turn === botId) {
     const space = state.map.spaces.find((item) => item.id === state.pendingSpace);
     const ceiling = space && 'price' in space ? Math.min(player.cash, Math.floor(space.price * 0.8)) : 0;
@@ -36,7 +44,7 @@ export function stepBot(state: GameState, botId: string, randomInt: (max: number
       const space = state.map.spaces.find((item) => item.id === state.pendingSpace);
       return space && 'price' in space && player.cash >= space.price ? buyProperty(state, botId) : declineProperty(state, botId);
     }
-    case 'card': return drawCard(state, botId);
+    case 'card': return drawCard(state, botId, randomInt);
     case 'end':
       for (const [id, holding] of Object.entries(state.holdings)) {
         if (holding.owner !== botId || holding.buildings >= 5) continue;
@@ -45,6 +53,22 @@ export function stepBot(state: GameState, botId: string, randomInt: (max: number
         const cost = state.map.sets.find((set) => set.id === space.setId)?.houseCost ?? 0;
         if (player.cash < cost + 200) continue;
         try { return changeBuilding(state, botId, id, 1); } catch { /* Try the next property. */ }
+      }
+      if (player.lastTradeTurn !== state.turnSerial) {
+        for (const set of state.map.sets) {
+          const group = state.map.spaces.filter((space) => space.type === 'property' && space.setId === set.id);
+          const owned = group.filter((space) => state.holdings[space.id]?.owner === botId);
+          const missing = group.filter((space) => state.holdings[space.id]?.owner !== botId);
+          if (!owned.length || missing.length !== 1 || missing[0].type !== 'property') continue;
+          const target = state.holdings[missing[0].id]?.owner;
+          const price = Math.ceil(missing[0].price * 1.75);
+          if (!target || player.cash < price + 200) continue;
+          try {
+            const next = proposeTrade(state, botId, { to: target, giveCash: price, receiveCash: 0, giveProperties: [], receiveProperties: [missing[0].id], giveCards: [], receiveCards: [] });
+            next.players.find((item) => item.id === botId)!.lastTradeTurn = state.turnSerial;
+            return next;
+          } catch { /* An improved set cannot be traded. */ }
+        }
       }
       return endTurn(state, botId);
     default: return null;

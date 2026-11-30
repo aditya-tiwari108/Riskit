@@ -10,6 +10,7 @@ export type Space =
 export type CardEffect =
   | { type: 'collect' | 'pay'; amount: number }
   | { type: 'move-to'; spaceId: string; collectStart: boolean }
+  | { type: 'move-nearest'; target: 'station' | 'utility'; specialRent: boolean }
   | { type: 'move-by'; spaces: number }
   | { type: 'go-to-jail' | 'get-out-of-jail' }
   | { type: 'pay-each' | 'collect-from-each'; amount: number }

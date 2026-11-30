@@ -1,0 +1,121 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, Copy, Plus, RefreshCw } from 'lucide-react';
+import { invitation, roomRequest, supabase, type RoomView } from './client/online';
+import { TileIcon } from './TileIcon';
+import type { BoardMap, Space } from './game/types';
+import { boardTextColor } from './board-color';
+
+type Props = { initialRoom: RoomView; inviteSecret: string | null; onExit: () => void };
+const dollars = (value: number) => `$${value.toLocaleString()}`;
+const playerColors = ['#d1795c', '#5e8c75', '#6289aa', '#b689bd', '#ce9d47', '#688d91', '#b56577', '#78866a'];
+function position(index: number) {
+  if (index <= 10) return { gridColumn: index + 1, gridRow: 1 };
+  if (index <= 20) return { gridColumn: 11, gridRow: index - 9 };
+  if (index <= 30) return { gridColumn: 31 - index, gridRow: 11 };
+  return { gridColumn: 1, gridRow: 41 - index };
+}
+
+export function OnlineGame({ initialRoom, inviteSecret, onExit }: Props) {
+  const [room, setRoom] = useState(initialRoom);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState(0);
+  const [bid, setBid] = useState(10);
+  const [tradeTarget, setTradeTarget] = useState('');
+  const [giveCash, setGiveCash] = useState(0);
+  const [receiveCash, setReceiveCash] = useState(0);
+  const [giveProperties, setGiveProperties] = useState<string[]>([]);
+  const [receiveProperties, setReceiveProperties] = useState<string[]>([]);
+  const [giveCards, setGiveCards] = useState<Array<{ deckId: string; cardId: string }>>([]);
+  const [receiveCards, setReceiveCards] = useState<Array<{ deckId: string; cardId: string }>>([]);
+  const [showTrade, setShowTrade] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const refresh = useCallback(async () => {
+    try {
+      const latest = await roomRequest<RoomView>({ type: 'get', roomId: initialRoom.id });
+      setRoom((current) => latest.version >= current.version ? latest : current);
+    } catch { setError('Connection interrupted. Trying to reconnect…'); }
+  }, [initialRoom.id]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => { void refresh(); }, 5000);
+    const channel = supabase?.channel(`riskit-room-${initialRoom.id}`).on('postgres_changes', { event: '*', schema: 'public', table: 'riskit_updates', filter: `room_id=eq.${initialRoom.id}` }, () => { void refresh(); }).subscribe();
+    return () => { window.clearInterval(timer); if (channel) void supabase?.removeChannel(channel); };
+  }, [initialRoom.id, refresh]);
+
+  async function send(body: Record<string, unknown>) {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      const next = await roomRequest<RoomView>({ ...body, roomId: room.id, requestId: crypto.randomUUID() });
+      setRoom((current) => next.version >= current.version ? next : current);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not complete that action.'); await refresh(); }
+    finally { setBusy(false); }
+  }
+  const act = (command: Record<string, unknown>) => send({ type: 'act', version: room.version, command });
+  const game = room.state;
+  const me = game?.players.find((player) => player.id === room.yourSeatId);
+  const current = game?.players[game.current];
+  const myTurn = current?.id === room.yourSeatId;
+  const debtor = game?.debt?.playerId === room.yourSeatId;
+  const myAuction = game?.auction?.turn === room.yourSeatId;
+  const space = room.map.spaces[selected];
+  const holding = game?.holdings[space.id];
+  const host = room.hostSeatId === room.yourSeatId;
+  const activeBot = game && (game.phase === 'debt' ? game.debt?.playerId : game.phase === 'auction' ? game.auction?.turn : game.phase === 'trade' ? game.trade?.to : current?.id);
+  const botPending = game?.players.some((player) => player.id === activeBot && player.isBot);
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [room.status]);
+  useEffect(() => { if (current) setSelected(current.position); }, [current?.id, current?.position]);
+  useEffect(() => { if (game?.auction) setBid(game.auction.bid + 10); }, [game?.auction?.bid]);
+  useEffect(() => {
+    if (!botPending || busy) return;
+    const timer = window.setTimeout(() => { void send({ type: 'continue-bots', version: room.version }); }, 300);
+    return () => window.clearTimeout(timer);
+  // The version changes after each successful batch; refreshes with the same version do not restart the timer.
+  }, [botPending, busy, room.version]);
+
+  return <main className="online-page"><div className="online-top"><button className="back" onClick={onExit}><ArrowLeft size={16} /> Back home</button><div className="room-label">ROOM <strong>{room.id.slice(0, 8).toUpperCase()}</strong></div><button className="outline-button" onClick={() => void refresh()}><RefreshCw size={15} /> Refresh</button></div>{error && <div className="online-error" role="alert">{error}</div>}
+    {room.status === 'lobby' && <div className="lobby-layout"><section className="panel lobby-main"><div className="eyebrow"><span className="eyebrow-line" /> THE TABLE IS OPEN</div><h1>Gather your people<span className="brand-dot">.</span></h1><p>Share the invitation, then start when everyone is ready.</p><div className="lobby-list">{room.seats.map((seat, index) => <div className="lobby-seat" key={seat.id}><span className={`player-token token-${index % 8}`}>{seat.name.slice(0, 1).toUpperCase()}</span><div><strong>{seat.name}</strong><small>{seat.id === room.hostSeatId ? 'Host' : seat.isBot ? 'Bot' : 'Player'}{seat.id === room.yourSeatId ? ' · You' : ''}</small></div></div>)}{Array.from({ length: room.settings.maxPlayers - room.seats.length }, (_, index) => <div className="lobby-seat empty" key={index}><span className="empty-token">+</span><div><strong>Open seat</strong><small>Waiting for a player</small></div></div>)}</div><div className="lobby-actions">{host && room.settings.allowBots && room.seats.length < room.settings.maxPlayers && <button className="outline-button" disabled={busy} onClick={() => void send({ type: 'add-bot', name: `Bot ${room.seats.filter((seat) => seat.isBot).length + 1}` })}><Plus size={16} /> Add bot</button>}{host && <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}>Start game</button>}</div>{!host && <p className="muted">The host will start the game.</p>}</section><aside className="panel lobby-side"><div className="section-number">INVITATION</div><h2>Bring your friends.</h2><p>Anyone with this link can request a seat while the room is open.</p>{inviteSecret ? <button className="outline-button" onClick={() => { void navigator.clipboard.writeText(invitation(room.id, inviteSecret)).then(() => setCopied(true)).catch(() => setError('Could not copy the invitation.')); }}><Copy size={15} /> {copied ? 'Copied' : 'Copy invite link'}</button> : <p className="muted">Ask the host for the invite link.</p>}<div className="divider" /><div className="section-number">THE BOARD</div><h2>{room.map.name}</h2><p>{room.map.description}</p></aside></div>}
+    {game && <div className="game-layout"><div><div className="game-board" style={{ background: room.map.theme.board, "--board-text": boardTextColor(room.map.theme.board) } as React.CSSProperties}>{room.map.spaces.map((item, index) => {
+      const set = item.type === 'property' ? room.map.sets.find((group) => group.id === item.setId) : undefined;
+      const occupants = game.players.filter((player) => !player.bankrupt && player.position === index);
+      const ownerId = game.holdings[item.id]?.owner; const ownerIndex = game.players.findIndex((player) => player.id === ownerId);
+      const owner = ownerIndex >= 0 ? game.players[ownerIndex] : null; const buildings = game.holdings[item.id]?.buildings ?? 0;
+      const style = { ...position(index), '--tile-accent': set?.color ?? '#686185', boxShadow: owner ? `inset 0 -4px ${playerColors[ownerIndex % playerColors.length]}` : undefined } as React.CSSProperties;
+      return <button key={item.id} className={`game-tile tile-${item.type} ${index % 10 === 0 ? 'corner' : ''} ${selected === index ? 'selected' : ''}`} style={style} onClick={() => setSelected(index)} aria-label={`${item.name}${owner ? `, owned by ${owner.name}` : ''}${buildings ? `, ${buildings === 5 ? 'hotel' : `${buildings} houses`}` : ''}${occupants.length ? `, players: ${occupants.map((player) => player.name).join(', ')}` : ''}`}><span className="tile-color" style={{ background: set?.color ?? 'transparent' }} /><span className="tile-icon"><TileIcon space={item} /></span><span className="tile-name">{item.name}</span>{buildings > 0 && <span className="tile-buildings">{buildings === 5 ? 'H' : '•'.repeat(buildings)}</span>}{'price' in item && <span className="tile-price">{dollars(item.price)}</span>}<span className="tile-players">{occupants.map((player) => <span key={player.id} className={`mini-token token-${game.players.findIndex((p) => p.id === player.id) % 8}`} title={player.name} />)}</span></button>;
+    })}<div className="game-center"><div className="section-number">{room.map.name.toUpperCase()}</div><div className="center-dice"><Die value={game.dice?.[0] ?? 1} /><Die value={game.dice?.[1] ?? 1} /></div><p>{game.phase === 'finished' ? `${game.players.find((player) => player.id === game.winner)?.name ?? 'A player'} wins!` : `${current?.name}'s turn`}</p></div></div><label className="space-select">Inspect a space<select value={selected} onChange={(event) => setSelected(Number(event.target.value))}>{room.map.spaces.map((item, index) => <option key={item.id} value={index}>{String(index + 1).padStart(2, "0")} · {item.name}</option>)}</select></label><p className="editor-hint">Select a space to inspect it. Colored dots show player positions.</p></div><aside className="game-sidebar"><section className="panel"><div className="section-number">AT THE TABLE</div><div className="player-list">{game.players.map((player, index) => <div className={`player-row ${player.id === current?.id ? 'current' : ''}`} key={player.id}><span className={`player-token token-${index % 8}`}>{player.name.slice(0, 1).toUpperCase()}</span><div><strong>{player.name}{player.id === room.yourSeatId ? ' · You' : ''}</strong><small>{player.bankrupt ? 'Bankrupt' : player.inJail ? 'In jail' : player.id === current?.id ? 'Playing now' : 'Waiting'}</small></div><b>{dollars(player.cash)}</b></div>)}</div></section><section className="panel action-panel"><div className="section-number">{game.phase === 'finished' ? 'GAME OVER' : myTurn ? 'YOUR TURN' : 'GAME ACTION'}</div><h2>{game.phase === 'finished' ? 'That’s a wrap.' : myTurn ? 'Make your move.' : `Waiting for ${current?.name}`}</h2>{game.phase === 'roll' && myTurn && <><button className="primary" disabled={busy} onClick={() => void act({ type: 'roll' })}>Roll the dice</button>{me?.inJail && <div className="inline-actions"><button className="outline-button" disabled={busy} onClick={() => void act({ type: 'pay-jail' })}>Pay $50</button>{me.jailCards.length > 0 && <button className="outline-button" disabled={busy} onClick={() => void act({ type: 'use-jail-card', index: 0 })}>Use jail card</button>}</div>}</>}{game.phase === 'buy' && myTurn && <><p>Buy {room.map.spaces.find((item) => item.id === game.pendingSpace)?.name}?</p><div className="inline-actions"><button className="primary" disabled={busy} onClick={() => void act({ type: 'buy' })}>Buy property</button><button className="outline-button" disabled={busy} onClick={() => void act({ type: 'decline' })}>Decline</button></div></>}{game.phase === 'card' && myTurn && <button className="primary" disabled={busy} onClick={() => void act({ type: 'draw' })}>Draw card</button>}{game.phase === 'end' && myTurn && <button className="primary" disabled={busy} onClick={() => void act({ type: 'end' })}>End turn</button>}{game.phase === 'debt' && debtor && <><p>You owe {dollars(game.debt!.amount)}. Sell buildings or mortgage properties, then settle.</p><div className="inline-actions"><button className="primary" disabled={busy || (me?.cash ?? 0) < game.debt!.amount} onClick={() => void act({ type: 'settle-debt' })}>Pay debt</button><button className="outline-button" disabled={busy} onClick={() => void act({ type: 'bankrupt' })}>Declare bankruptcy</button></div></>}{game.phase === 'auction' && <><p>Auction: {room.map.spaces.find((item) => item.id === game.pendingSpace)?.name}. Current bid {dollars(game.auction?.bid ?? 0)}.</p>{myAuction && <div className="inline-actions"><label className="sr-only" htmlFor="bid">Your bid</label><input id="bid" type="number" min={(game.auction?.bid ?? 0) + 1} value={bid} onChange={(event) => setBid(Number(event.target.value))} /><button className="primary" disabled={busy} onClick={() => void act({ type: 'auction', bid })}>Bid</button><button className="outline-button" disabled={busy} onClick={() => void act({ type: 'auction', bid: null })}>Pass</button></div>}</>}{game.phase === 'trade' && game.trade?.to === room.yourSeatId && <><p>{game.players.find((player) => player.id === game.trade?.from)?.name} offers {dollars(game.trade!.giveCash)} and {game.trade!.giveProperties.length} properties for {dollars(game.trade!.receiveCash)} and {game.trade!.receiveProperties.length} properties. Review the details below.</p><TradeSummary room={room} /><div className="inline-actions"><button className="primary" disabled={busy} onClick={() => void act({ type: 'respond-trade', accept: true })}>Accept</button><button className="outline-button" disabled={busy} onClick={() => void act({ type: 'respond-trade', accept: false })}>Decline</button></div></>}{game.phase === 'trade' && game.trade?.from === room.yourSeatId && <><p>Waiting for a response.</p><TradeSummary room={room} /><button className="outline-button" disabled={busy} onClick={() => void act({ type: 'respond-trade', accept: false })}>Cancel offer</button></>}{botPending && <p>Bot is thinking…</p>}</section><section className="panel"><div className="section-number">SELECTED SPACE</div><h2>{space.name}</h2>{'price' in space && <p>{dollars(space.price)} · {holding?.owner ? `Owned by ${game.players.find((player) => player.id === holding.owner)?.name ?? 'a player'}` : 'Unowned'}{holding?.mortgaged ? ' · Mortgaged' : ''}{holding?.buildings ? ` · ${holding.buildings === 5 ? 'Hotel' : `${holding.buildings} houses`}` : ''}</p>}<SpaceDetails space={space} map={room.map} />{holding?.owner === room.yourSeatId && (['roll', 'buy', 'end'].includes(game.phase) || debtor) && <div className="inline-actions">{space.type === 'property' && <><button className="outline-button" disabled={busy} onClick={() => void act({ type: 'building', spaceId: space.id, delta: 1 })}>Build</button><button className="outline-button" disabled={busy} onClick={() => void act({ type: 'building', spaceId: space.id, delta: -1 })}>Sell building</button><button className="outline-button" disabled={busy} onClick={() => void act({ type: 'sell-set', setId: space.setId })}>Sell set buildings</button></>}{room.settings.mortgage && <button className="outline-button" disabled={busy} onClick={() => void act({ type: 'mortgage', spaceId: space.id, mortgage: !holding!.mortgaged })}>{holding!.mortgaged ? 'Unmortgage' : 'Mortgage'}</button>}</div>}</section>{!me?.bankrupt && (['roll', 'buy', 'end'].includes(game.phase) || debtor) && <section className="panel"><button className="outline-button" onClick={() => setShowTrade(!showTrade)}>{showTrade ? 'Close trade' : 'Propose a trade'}</button>{showTrade && <div className="trade-form"><label>Trade with<select value={tradeTarget} onChange={(event) => { setTradeTarget(event.target.value); setReceiveProperties([]); setReceiveCards([]); }}><option value="">Choose player</option>{game.players.filter((player) => player.id !== room.yourSeatId && !player.bankrupt).map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}</select></label><div className="two-fields"><label>You offer<input type="number" min="0" value={giveCash} onChange={(event) => setGiveCash(Number(event.target.value))} /></label><label>You request<input type="number" min="0" value={receiveCash} onChange={(event) => setReceiveCash(Number(event.target.value))} /></label></div><PropertyChecks title="Your properties to offer" ids={giveProperties} setIds={setGiveProperties} owner={room.yourSeatId ?? ''} room={room} /><PropertyChecks title="Properties to request" ids={receiveProperties} setIds={setReceiveProperties} owner={tradeTarget} room={room} /><CardChecks title="Your jail cards to offer" cards={giveCards} setCards={setGiveCards} owner={room.yourSeatId ?? ""} room={room} /><CardChecks title="Jail cards to request" cards={receiveCards} setCards={setReceiveCards} owner={tradeTarget} room={room} /><button className="primary" disabled={busy || !tradeTarget} onClick={() => void act({ type: 'propose-trade', offer: { to: tradeTarget, giveCash, receiveCash, giveProperties, receiveProperties, giveCards, receiveCards } })}>Send offer</button></div>}</section>}<section className="panel game-log"><div className="section-number">RECENT MOVES</div>{game.log.slice(-8).reverse().map((entry, index) => <p key={`${index}-${entry}`}>{entry}</p>)}</section></aside></div>}
+  </main>;
+}
+
+function SpaceDetails({ space, map }: { space: Space; map: BoardMap }) {
+  if (space.type === 'property') return <div className="space-details"><p>Building cost: {dollars(map.sets.find((set) => set.id === space.setId)?.houseCost ?? 0)}</p><dl>{space.rent.map((rent, index) => <div key={index}><dt>{index === 0 ? 'Base rent' : index === 5 ? 'Hotel' : `${index} house${index === 1 ? '' : 's'}`}</dt><dd>{dollars(rent)}</dd></div>)}</dl></div>;
+  if (space.type === 'station') return <p>Rent increases with each station owned: $25, $50, $100, or $200.</p>;
+  if (space.type === 'utility') return <p>Rent is 4× the dice total for one utility, or 10× for both.</p>;
+  if (space.type === 'tax') return <p>Pay {dollars(space.amount)} to the bank.</p>;
+  return null;
+}
+
+function Die({ value }: { value: number }) {
+  const spots: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  return <span className="die" aria-label={`Die showing ${value}`}>{Array.from({ length: 9 }, (_, index) => <span key={index} className={spots[value]?.includes(index) ? 'pip' : ''} />)}</span>;
+}
+
+function TradeSummary({ room }: { room: RoomView }) {
+  const offer = room.state?.trade;
+  if (!offer) return null;
+  const names = (ids: string[]) => ids.map((id) => room.map.spaces.find((space) => space.id === id)?.name ?? 'Unknown').join(', ') || 'None';
+  return <div className="trade-summary"><p><strong>Offered:</strong> {dollars(offer.giveCash)}; {names(offer.giveProperties)}; {offer.giveCards.length} jail cards</p><p><strong>Requested:</strong> {dollars(offer.receiveCash)}; {names(offer.receiveProperties)}; {offer.receiveCards.length} jail cards</p></div>;
+}
+
+function PropertyChecks({ title, ids, setIds, owner, room }: { title: string; ids: string[]; setIds: (ids: string[]) => void; owner: string; room: RoomView }) {
+  const spaces = room.map.spaces.filter((space) => room.state?.holdings[space.id]?.owner === owner);
+  return <fieldset><legend>{title}</legend>{spaces.length ? spaces.map((space) => <label className="checkbox-label" key={space.id}><input type="checkbox" checked={ids.includes(space.id)} onChange={(event) => setIds(event.target.checked ? [...ids, space.id] : ids.filter((id) => id !== space.id))} /> {space.name}</label>) : <small>None</small>}</fieldset>;
+}
+
+function CardChecks({ title, cards, setCards, owner, room }: { title: string; cards: Array<{ deckId: string; cardId: string }>; setCards: (cards: Array<{ deckId: string; cardId: string }>) => void; owner: string; room: RoomView }) {
+  const held = room.state?.players.find((player) => player.id === owner)?.jailCards ?? [];
+  return <fieldset><legend>{title}</legend>{held.length ? held.map((card) => {
+    const checked = cards.some((item) => item.deckId === card.deckId && item.cardId === card.cardId);
+    return <label className="checkbox-label" key={`${card.deckId}:${card.cardId}`}><input type="checkbox" checked={checked} onChange={(event) => setCards(event.target.checked ? [...cards, card] : cards.filter((item) => item.deckId !== card.deckId || item.cardId !== card.cardId))} /> Jail card · {room.map.decks.find((deck) => deck.id === card.deckId)?.name}</label>;
+  }) : <small>None</small>}</fieldset>;
+}

@@ -1,0 +1,60 @@
+import { z } from 'zod';
+import { auctionAction, buyProperty, changeBuilding, changeMortgage, declareBankruptcy, declineProperty, drawCard, endTurn, payJailFine, proposeTrade, respondToTrade, roll, secureRandomInt, sellSetBuildings, settleDebt, useJailCard, type GameState } from '../game/turns';
+import { stepBot } from '../game/bot';
+
+const id = z.string().min(1).max(100);
+const card = z.object({ deckId: id, cardId: id }).strict();
+const trade = z.object({ to: id, giveCash: z.number().int().min(0).max(1000000), receiveCash: z.number().int().min(0).max(1000000), giveProperties: z.array(id).max(40), receiveProperties: z.array(id).max(40), giveCards: z.array(card).max(20), receiveCards: z.array(card).max(20) }).strict();
+const commandSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal(['roll', 'buy', 'decline', 'end', 'draw', 'pay-jail', 'settle-debt', 'bankrupt']) }),
+  z.strictObject({ type: z.literal('use-jail-card'), index: z.number().int().min(0).max(19) }),
+  z.strictObject({ type: z.literal('building'), spaceId: id, delta: z.union([z.literal(1), z.literal(-1)]) }),
+  z.strictObject({ type: z.literal('sell-set'), setId: id }),
+  z.strictObject({ type: z.literal('mortgage'), spaceId: id, mortgage: z.boolean() }),
+  z.strictObject({ type: z.literal('auction'), bid: z.number().int().min(1).max(1000000).nullable() }),
+  z.strictObject({ type: z.literal('propose-trade'), offer: trade }),
+  z.strictObject({ type: z.literal('respond-trade'), accept: z.boolean() }),
+]);
+
+export function applyCommand(state: GameState, actor: string, input: unknown, randomInt: (max: number) => number = secureRandomInt): GameState {
+  const player = state.players.find((item) => item.id === actor);
+  if (!player || player.isBot || player.bankrupt) throw new Error('Player is not allowed to act.');
+  const command = commandSchema.parse(input);
+  switch (command.type) {
+    case 'roll': return roll(state, actor, [randomInt(6) + 1, randomInt(6) + 1]);
+    case 'buy': return buyProperty(state, actor);
+    case 'decline': return declineProperty(state, actor);
+    case 'end': return endTurn(state, actor);
+    case 'draw': return drawCard(state, actor, randomInt);
+    case 'pay-jail': return payJailFine(state, actor);
+    case 'settle-debt': return settleDebt(state, actor);
+    case 'bankrupt': return declareBankruptcy(state, actor);
+    case 'use-jail-card': return useJailCard(state, actor, command.index);
+    case 'building': return changeBuilding(state, actor, command.spaceId, command.delta);
+    case 'sell-set': return sellSetBuildings(state, actor, command.setId);
+    case 'mortgage': return changeMortgage(state, actor, command.spaceId, command.mortgage);
+    case 'auction': return auctionAction(state, actor, command.bid);
+    case 'propose-trade': return proposeTrade(state, actor, command.offer);
+    case 'respond-trade': return respondToTrade(state, actor, command.accept);
+  }
+}
+
+export function advanceBots(state: GameState, randomInt: (max: number) => number = secureRandomInt, limit = 100): GameState {
+  let next = state;
+  for (let count = 0; count < limit; count++) {
+    if (next.phase === 'finished') return next;
+    const actor = next.phase === 'debt' ? next.debt?.playerId : next.phase === 'auction' ? next.auction?.turn : next.phase === 'trade' ? next.trade?.to : next.players[next.current]?.id;
+    if (!actor || !next.players.find((player) => player.id === actor)?.isBot) return next;
+    const advanced = stepBot(next, actor, randomInt);
+    if (!advanced) throw new Error('Bot could not act.');
+    next = advanced;
+  }
+  // More bot actions can be processed on the next request, without overrunning a serverless invocation.
+  return next;
+}
+
+/** Never send the pre-shuffled deck order to any player. */
+export function publicGameState(state: GameState): Omit<GameState, 'deckOrder'> {
+  const { deckOrder: _secret, ...visible } = state;
+  return visible;
+}

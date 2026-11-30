@@ -42,6 +42,7 @@ export function validateMap(map: BoardMap): string[] {
       if (!card.text.trim()) errors.push(`A card in “${deck.name}” needs text.`);
       const effect = card.effect;
       if (effect.type === 'move-to' && !spaceIds.has(effect.spaceId)) errors.push(`Card “${card.text}” points to a missing space.`);
+      if (effect.type === 'move-nearest' && !map.spaces.some((space) => space.type === effect.target)) errors.push(`Card “${card.text}” needs a ${effect.target} on the board.`);
       if ('amount' in effect && !money(effect.amount)) errors.push(`Card “${card.text}” needs a valid amount.`);
       if (effect.type === 'repairs' && (!money(effect.house) || !money(effect.hotel))) errors.push(`Card “${card.text}” needs valid repair costs.`);
       if (effect.type === 'move-by' && (!Number.isSafeInteger(effect.spaces) || effect.spaces === 0)) errors.push(`Card “${card.text}” needs a valid movement.`);

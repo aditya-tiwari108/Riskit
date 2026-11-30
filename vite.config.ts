@@ -1,0 +1,39 @@
+import { defineConfig } from 'vite';
+import { MemoryRoomStore } from './src/server/memory-store';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, listPublicRooms, startRoom } from './src/server/rooms';
+
+// This opt-in development middleware is never part of the production application.
+export default defineConfig({
+  plugins: [{
+    name: 'riskit-local-demo',
+    configureServer(server) {
+      if (process.env.RISKIT_LOCAL_DEMO !== '1') return;
+      const store = new MemoryRoomStore();
+      server.middlewares.use('/api/room', async (request, response) => {
+        if (request.method !== 'POST') { response.statusCode = 405; response.end(); return; }
+        const user = request.headers['x-riskit-demo-user'];
+        if (typeof user !== 'string' || !/^[a-f0-9-]{36}$/.test(user)) { response.statusCode = 401; response.end(); return; }
+        let raw = '';
+        for await (const chunk of request) { raw += chunk; if (raw.length > 256000) { response.statusCode = 413; response.end(); return; } }
+        try {
+          const body = JSON.parse(raw); let result: unknown;
+          switch (body.type) {
+            case 'create': result = await createRoom(store, user, body); break;
+            case 'join': result = await joinRoom(store, user, body.roomId, body.name, body.secret); break;
+            case 'get': result = await getRoom(store, user, body.roomId); break;
+            case 'list': result = await listPublicRooms(store); break;
+            case 'add-bot': result = await addBot(store, user, body.roomId, body.name, body.requestId); break;
+            case 'start': result = await startRoom(store, user, body.roomId, body.requestId); break;
+            case 'act': result = await actInRoom(store, user, body.roomId, body.version, body.requestId, body.command); break;
+            case 'continue-bots': result = await continueBots(store, user, body.roomId, body.version, body.requestId); break;
+            default: throw new Error('Invalid request.');
+          }
+          response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify(result));
+        } catch (cause) {
+          response.statusCode = 400; response.setHeader('Content-Type', 'application/json');
+          response.end(JSON.stringify({ error: cause instanceof Error ? cause.message : 'Request failed.' }));
+        }
+      });
+    },
+  }],
+});

@@ -13,6 +13,7 @@ const space = z.discriminatedUnion('type', [
 const effect = z.discriminatedUnion('type', [
   z.object({ type: z.literal(['collect', 'pay', 'pay-each', 'collect-from-each']), amount: integer }),
   z.object({ type: z.literal('move-to'), spaceId: id, collectStart: z.boolean() }),
+  z.object({ type: z.literal('move-nearest'), target: z.literal(['station', 'utility']), specialRent: z.boolean() }),
   z.object({ type: z.literal('move-by'), spaces: integer }),
   z.object({ type: z.literal('go-to-jail') }), z.object({ type: z.literal('get-out-of-jail') }),
   z.object({ type: z.literal('repairs'), house: integer, hotel: integer }),

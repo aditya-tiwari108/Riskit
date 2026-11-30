@@ -15,4 +15,4 @@ Run `npm test` for the rules and map tests, and `npm run build` for the producti
 
 ## Work remaining
 
-Complete and verify card resolution, trades, bankruptcy, building supply, bots, guest and account identity, authorized room access, server-side game commands, persistent multiplayer and reconnects. Wire the interface to the real game, then test end-to-end and deploy. The existing turn engine is incomplete and must not be exposed as a finished game.
+Complete and verify game rules, bots, guest identity, authorized room access, server-side game commands, persistent multiplayer and reconnects. Test end-to-end and deploy. The existing turn engine and hosted integration still need verification and must not be presented as a finished game. Optional accounts are deferred; see [TODO](TODO.md).

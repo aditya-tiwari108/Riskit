@@ -1,6 +1,6 @@
 # Riskit: product and implementation direction
 
-Riskit is a free, browser-based property trading game for friends. Guests can join a private room by invitation; optional accounts let players keep maps and identity across devices. The first release needs a complete classic game, a useful board editor, and the room settings listed below. Its artwork and names should be original.
+Riskit is a free, browser-based property trading game for friends. Guests can join a private room by invitation. The first release needs a complete classic game, a useful board editor, and the room settings listed below. Optional accounts are deferred by user request. Its artwork and names should be original.
 
 ## Room settings
 
@@ -16,11 +16,11 @@ A map is a versioned data document, validated before it can be selected. The edi
 
 ## Proposed architecture
 
-React and TypeScript on Vercel provide the interface. A server-side authoritative command handler validates player identity and applies the rules to persisted room state; transactions or optimistic version checks prevent competing actions from overwriting each other. Supabase is a candidate for guest and optional account identities, durable state and Realtime notifications. Room access must be enforced on the server and database, not just hidden behind a URL. Realtime events are notifications; clients reload authoritative state after reconnects or missed events. Secrets stay on the server. The precise deployment setup depends on available free accounts and verification of the hosted configuration.
+React and TypeScript on Vercel provide the interface. A server-side authoritative command handler validates player identity and applies the rules to persisted room state; transactions or optimistic version checks prevent competing actions from overwriting each other. Supabase is a candidate for guest identities, durable state and Realtime notifications. Room access must be enforced on the server and database, not just hidden behind a URL. Realtime events are notifications; clients reload authoritative state after reconnects or missed events. Secrets stay on the server. The precise deployment setup depends on available free accounts and verification of the hosted configuration.
 
 ## Visual direction
 
-An original tabletop with deep ink (#172c2d), warm paper (#f5f0e4), pale mint (#c5ded1), ochre (#e3a846), and coral (#df765e). A dense, legible board is the main event; supporting panels should feel like printed game materials. Use clear type, deliberate spacing, strong contrast, keyboard access and responsive layouts. Avoid imitating RichUp's logo, artwork or exact screen layout.
+A dark tabletop with rounded, distinct spaces and a focused central play area. The provisional palette uses deep ink (#11101c), raised violet (#29283e), soft lilac (#b2a2ff), and mint (#80d8c5); the user may provide a replacement palette. Use clear type, deliberate spacing, strong contrast, keyboard access and responsive layouts. Avoid imitating RichUp's logo or artwork.
 
 ## Free-tier constraints
 

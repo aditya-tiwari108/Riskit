@@ -1,0 +1,56 @@
+import { createClient } from '@supabase/supabase-js';
+import { z } from 'zod';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, listPublicRooms, startRoom } from '../src/server/rooms';
+import { SupabaseRoomStore } from '../src/server/supabase-store';
+
+const uuid = z.string().uuid();
+const bodySchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('create'), name: z.string(), map: z.unknown(), settings: z.unknown() }),
+  z.strictObject({ type: z.literal('join'), roomId: uuid, name: z.string(), secret: z.string().nullable() }),
+  z.strictObject({ type: z.literal('get'), roomId: uuid }),
+  z.strictObject({ type: z.literal('list') }),
+  z.strictObject({ type: z.literal('add-bot'), roomId: uuid, name: z.string(), requestId: uuid }),
+  z.strictObject({ type: z.literal('start'), roomId: uuid, requestId: uuid }),
+  z.strictObject({ type: z.literal('act'), roomId: uuid, version: z.number().int().min(0), requestId: uuid, command: z.unknown() }),
+  z.strictObject({ type: z.literal('continue-bots'), roomId: uuid, version: z.number().int().min(0), requestId: uuid }),
+]);
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+
+export default {
+  async fetch(request: Request): Promise<Response> {
+    if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
+    const url = process.env.SUPABASE_URL; const publicKey = process.env.SUPABASE_PUBLISHABLE_KEY; const secretKey = process.env.SUPABASE_SECRET_KEY;
+    if (!url || !publicKey || !secretKey) return json({ error: 'Online rooms are not configured.' }, 503);
+    const token = request.headers.get('authorization')?.match(/^Bearer (\S+)$/)?.[1];
+    if (!token) return json({ error: 'Sign in to continue.' }, 401);
+    const auth = createClient(url, publicKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await auth.auth.getUser(token);
+    if (error || !data.user) return json({ error: 'Your session expired. Sign in again.' }, 401);
+    let payload: z.infer<typeof bodySchema>;
+    try {
+      const raw = await request.text();
+      if (raw.length > 256000) return json({ error: 'Request is too large.' }, 413);
+      payload = bodySchema.parse(JSON.parse(raw));
+    } catch { return json({ error: 'Invalid request.' }, 400); }
+    const db = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const store = new SupabaseRoomStore(db); const user = data.user.id;
+    try {
+      switch (payload.type) {
+        case 'create': return json(await createRoom(store, user, payload));
+        case 'join': return json(await joinRoom(store, user, payload.roomId, payload.name, payload.secret));
+        case 'get': return json(await getRoom(store, user, payload.roomId));
+        case 'list': return json(await listPublicRooms(store));
+        case 'add-bot': return json(await addBot(store, user, payload.roomId, payload.name, payload.requestId));
+        case 'start': return json(await startRoom(store, user, payload.roomId, payload.requestId));
+        case 'act': return json(await actInRoom(store, user, payload.roomId, payload.version, payload.requestId, payload.command));
+        case 'continue-bots': return json(await continueBots(store, user, payload.roomId, payload.version, payload.requestId));
+      }
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'The request could not be completed.';
+      if (message.includes('refresh')) return json({ error: message }, 409);
+      if (message.includes('access denied') || message.includes('invitation invalid')) return json({ error: 'Room unavailable or access denied.' }, 403);
+      if (cause instanceof z.ZodError) return json({ error: 'Invalid request.' }, 400);
+      return json({ error: message }, 400);
+    }
+  },
+};
