@@ -1,0 +1,7 @@
+.agents/
+.cli-tools/
+.codex/
+.npm-cache/
+*.log
+.env*
+!.env.example

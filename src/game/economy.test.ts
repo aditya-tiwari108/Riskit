@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { classicMap } from './classic-map';
 import { defaultSettings } from './types';
-import { buildingChangeError, mortgageError, rentFor, type Holdings } from './economy';
+import { buildingChangeError, mortgageError, rentFor, unmortgageCost, type Holdings } from './economy';
 
 const holdings: Holdings = {
   cobbler: { owner: 'a', buildings: 0, mortgaged: false },
@@ -12,6 +12,12 @@ const holdings: Holdings = {
 const cobbler = classicMap.spaces[1];
 
 describe('property economy', () => {
+  it('charges the exact mortgage value plus ten percent interest', () => {
+    expect(unmortgageCost(100)).toBe(55);
+    expect(unmortgageCost(200)).toBe(110);
+    expect(unmortgageCost(101)).toBe(55);
+    expect(unmortgageCost(102)).toBe(57);
+  });
   it('doubles undeveloped full-set rent only when enabled', () => {
     expect(rentFor(classicMap, defaultSettings, holdings, cobbler, 7, false)).toBe(4);
     expect(rentFor(classicMap, { ...defaultSettings, doubleSetRent: false }, holdings, cobbler, 7, false)).toBe(2);

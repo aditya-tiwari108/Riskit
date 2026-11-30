@@ -3,12 +3,13 @@ import type { BoardMap } from './types';
 
 const id = z.string().max(100);
 const integer = z.number().int().min(-1000000).max(1000000);
+const flag = z.string().regex(/^[A-Z]{2}$/).optional();
 const space = z.discriminatedUnion('type', [
-  z.object({ id, type: z.literal(['start', 'jail', 'parking', 'go-to-jail']), name: z.string().max(100) }),
-  z.object({ id, type: z.literal('property'), name: z.string().max(100), setId: id, price: integer, rent: z.tuple([integer, integer, integer, integer, integer, integer]) }),
-  z.object({ id, type: z.literal(['station', 'utility']), name: z.string().max(100), price: integer }),
-  z.object({ id, type: z.literal('tax'), name: z.string().max(100), amount: integer }),
-  z.object({ id, type: z.literal('card'), name: z.string().max(100), deckId: id }),
+  z.object({ id, flag, type: z.literal(['start', 'jail', 'parking', 'go-to-jail']), name: z.string().max(100) }),
+  z.object({ id, flag, type: z.literal('property'), name: z.string().max(100), setId: id, price: integer, rent: z.tuple([integer, integer, integer, integer, integer, integer]) }),
+  z.object({ id, flag, type: z.literal(['station', 'utility']), name: z.string().max(100), price: integer }),
+  z.object({ id, flag, type: z.literal('tax'), name: z.string().max(100), amount: integer }),
+  z.object({ id, flag, type: z.literal('card'), name: z.string().max(100), deckId: id }),
 ]);
 const effect = z.discriminatedUnion('type', [
   z.object({ type: z.literal(['collect', 'pay', 'pay-each', 'collect-from-each']), amount: integer }),

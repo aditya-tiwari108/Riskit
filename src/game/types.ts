@@ -1,11 +1,12 @@
 export type ColorSet = { id: string; name: string; color: string; houseCost: number };
 
-export type Space =
+export type Space = (
   | { id: string; type: 'start' | 'jail' | 'parking' | 'go-to-jail'; name: string }
   | { id: string; type: 'property'; name: string; setId: string; price: number; rent: [number, number, number, number, number, number] }
   | { id: string; type: 'station' | 'utility'; name: string; price: number }
   | { id: string; type: 'tax'; name: string; amount: number }
-  | { id: string; type: 'card'; name: string; deckId: string };
+  | { id: string; type: 'card'; name: string; deckId: string }
+) & { flag?: string };
 
 export type CardEffect =
   | { type: 'collect' | 'pay'; amount: number }

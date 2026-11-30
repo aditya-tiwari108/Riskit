@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { parseMap } from '../game/map-schema';
-import { validateMap } from '../game/validate-map';
+import { parseMap } from '../game/map-schema.ts';
+import { validateMap } from '../game/validate-map.ts';
 import type { BoardMap, GameSettings } from '../game/types';
-import { newGame, type GameState } from '../game/turns';
-import { advanceBots, applyCommand, publicGameState } from './commands';
+import { newGame, type GameState } from '../game/turns.ts';
+import { advanceBots, applyCommand, publicGameState } from './commands.ts';
 
 export type Seat = { id: string; userId: string | null; name: string; isBot: boolean };
 export type StoredRoom = { id: string; hostId: string; inviteHash: string; settings: GameSettings; map: BoardMap; status: 'lobby' | 'playing'; seats: Seat[]; state: GameState | null; version: number };

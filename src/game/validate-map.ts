@@ -1,13 +1,15 @@
 import type { BoardMap } from './types';
+import { parseMap } from './map-schema.ts';
 
 /** Returns all problems rather than making an editor fix them one at a time. */
 export function validateMap(map: BoardMap): string[] {
   const errors: string[] = [];
+  if (!parseMap(map)) errors.push('The map exceeds an allowed size or contains an invalid value.');
   const unique = (values: string[], label: string) => {
     if (values.some((value) => !value.trim())) errors.push(`${label} IDs cannot be empty.`);
     if (new Set(values).size !== values.length) errors.push(`${label} IDs must be unique.`);
   };
-  const money = (value: number) => Number.isSafeInteger(value) && value >= 0;
+  const money = (value: number) => Number.isSafeInteger(value) && value >= 0 && value <= 1000000;
   if (!map.name.trim()) errors.push('Give the map a name.');
   if (map.version !== 1) errors.push('This map version is not supported.');
   if (map.spaces.length !== 40) errors.push('The board must have 40 spaces.');

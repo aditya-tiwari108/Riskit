@@ -1,4 +1,4 @@
-import { auctionAction, buyProperty, changeBuilding, changeMortgage, declareBankruptcy, declineProperty, drawCard, endTurn, proposeTrade, respondToTrade, roll, secureRandomInt, sellSetBuildings, settleDebt, useJailCard, type GameState } from './turns';
+import { auctionAction, buyProperty, changeBuilding, changeMortgage, declareBankruptcy, declineProperty, drawCard, endTurn, proposeTrade, respondToTrade, roll, secureRandomInt, sellSetBuildings, settleDebt, useJailCard, type GameState } from './turns.ts';
 
 /** One deterministic decision at a time; the authoritative server invokes this only for bot seats. */
 export function stepBot(state: GameState, botId: string, randomInt: (max: number) => number = secureRandomInt): GameState | null {

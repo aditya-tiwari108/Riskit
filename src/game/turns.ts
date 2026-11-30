@@ -1,6 +1,6 @@
 import type { BoardMap, GameSettings } from './types';
-import { buildingChangeError, mortgageError, mortgageValue, rentFor, unmortgageCost, type Holdings } from './economy';
-import { validateMap } from './validate-map';
+import { buildingChangeError, mortgageError, mortgageValue, rentFor, unmortgageCost, type Holdings } from './economy.ts';
+import { validateMap } from './validate-map.ts';
 
 export type Player = { id: string; name: string; isBot: boolean; lastTradeTurn: number; cash: number; position: number; inJail: boolean; jailTurns: number; bankrupt: boolean; jailCards: { deckId: string; cardId: string }[] };
 export type TurnPhase = 'roll' | 'buy' | 'end' | 'debt' | 'card' | 'auction' | 'trade' | 'payments' | 'jail-move' | 'jail-release' | 'finished';

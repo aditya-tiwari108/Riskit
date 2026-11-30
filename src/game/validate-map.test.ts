@@ -7,6 +7,10 @@ describe('map validation', () => {
   it('accepts the included map', () => expect(validateMap(classicMap)).toEqual([]));
   it('rejects malformed imported data safely', () => {
     expect(parseMap(classicMap)?.name).toBe(classicMap.name);
+    expect(parseMap(classicMap)?.spaces[1].flag).toBe('BR');
+    const oldMap = structuredClone(classicMap);
+    oldMap.spaces.forEach((space) => { delete space.flag; });
+    expect(parseMap(oldMap)?.spaces[1].flag).toBeUndefined();
     expect(parseMap({ version: 1, spaces: 'not a board' })).toBeNull();
   });
   it('reports broken relationships before a map can be played', () => {
@@ -17,5 +21,11 @@ describe('map validation', () => {
     map.decks[0].cards[0].effect = { type: 'move-to', spaceId: 'missing', collectStart: true };
     expect(validateMap(map).join(' ')).toContain('valid set');
     expect(validateMap(map).join(' ')).toContain('missing space');
+  });
+  it('rejects values that the server cannot accept', () => {
+    const map = structuredClone(classicMap);
+    map.salary = 1000001;
+    expect(validateMap(map).length).toBeGreaterThan(0);
+    expect(parseMap(map)).toBeNull();
   });
 });

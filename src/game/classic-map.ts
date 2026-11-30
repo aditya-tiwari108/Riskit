@@ -1,6 +1,7 @@
 import type { BoardMap, Space } from './types';
 
-const property = (id: string, name: string, setId: string, price: number, rent: [number, number, number, number, number, number]): Space => ({ id, type: 'property', name, setId, price, rent });
+const setFlags: Record<string, string> = { umber: 'BR', sky: 'IL', rose: 'IT', orange: 'DE', red: 'CN', yellow: 'FR', green: 'GB', blue: 'US' };
+const property = (id: string, name: string, setId: string, price: number, rent: [number, number, number, number, number, number]): Space => ({ id, type: 'property', name, setId, price, rent, flag: setFlags[setId] });
 const station = (id: string, name: string): Space => ({ id, type: 'station', name, price: 200 });
 const card = (id: string, deckId: string): Space => ({ id, type: 'card', name: deckId === 'chance' ? 'Opportunity' : 'Community', deckId });
 
@@ -9,7 +10,7 @@ export const classicMap: BoardMap = {
   version: 1,
   name: 'The Grand Tour',
   description: 'A classic journey around a colorful city.',
-  theme: { board: '#141321', accent: '#a89aff' },
+  theme: { board: '#0c0c0c', accent: '#bea98e' },
   startCash: 1500,
   salary: 200,
   sets: [

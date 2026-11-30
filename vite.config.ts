@@ -4,6 +4,9 @@ import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, leaveLo
 
 // This opt-in development middleware is never part of the production application.
 export default defineConfig({
+  // The official Supabase/Vercel integration uses this public prefix. Server
+  // credentials use different names and must never be exposed to the browser.
+  envPrefix: ['VITE_', 'NEXT_PUBLIC_SUPABASE_'],
   plugins: [{
     name: 'riskit-local-demo',
     configureServer(server) {

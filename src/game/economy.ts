@@ -61,4 +61,8 @@ export function mortgageError(map: BoardMap, settings: GameSettings, holdings: H
 }
 
 export const mortgageValue = (price: number) => Math.floor(price / 2);
-export const unmortgageCost = (price: number) => Math.ceil(mortgageValue(price) * 1.1);
+// Calculate interest in integer units to avoid floating-point overcharges (e.g. 50 * 1.1).
+export const unmortgageCost = (price: number) => {
+  const value = mortgageValue(price);
+  return value + Math.ceil(value / 10);
+};

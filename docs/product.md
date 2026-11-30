@@ -20,7 +20,7 @@ React and TypeScript on Vercel provide the interface. A server-side authoritativ
 
 ## Visual direction
 
-A dark tabletop with rounded, distinct spaces and a focused central play area. The provisional palette uses deep ink (#11101c), raised violet (#29283e), soft lilac (#b2a2ff), and mint (#80d8c5); the user may provide a replacement palette. Use clear type, deliberate spacing, strong contrast, keyboard access and responsive layouts. Avoid imitating RichUp's logo or artwork.
+A dark tabletop with rounded, distinct spaces and a focused central play area. The palette uses black (#0c0c0c), charcoal (#2c2c2c and #4a4a4a), and warm beige (#bea98e). Property-set colors and optional country flags make spaces easier to distinguish. Use clear type, deliberate spacing, strong contrast, keyboard access and responsive layouts. Avoid imitating RichUp's logo or artwork.
 
 ## Free-tier constraints
 

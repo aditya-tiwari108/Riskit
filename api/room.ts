@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, leaveLobby, listPublicRooms, removeBot, startRoom } from '../src/server/rooms';
-import { SupabaseRoomStore } from '../src/server/supabase-store';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, leaveLobby, listPublicRooms, removeBot, startRoom } from '../src/server/rooms.ts';
+import { SupabaseRoomStore } from '../src/server/supabase-store.ts';
 
 const uuid = z.string().uuid();
 const bodySchema = z.discriminatedUnion('type', [
