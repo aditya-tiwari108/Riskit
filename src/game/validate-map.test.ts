@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+import { classicMap } from './classic-map';
+import { validateMap } from './validate-map';
+import { parseMap } from './map-schema';
+
+describe('map validation', () => {
+  it('accepts the included map', () => expect(validateMap(classicMap)).toEqual([]));
+  it('rejects malformed imported data safely', () => {
+    expect(parseMap(classicMap)?.name).toBe(classicMap.name);
+    expect(parseMap({ version: 1, spaces: 'not a board' })).toBeNull();
+  });
+  it('reports broken relationships before a map can be played', () => {
+    const map = structuredClone(classicMap);
+    const firstProperty = map.spaces[1];
+    if (firstProperty.type !== 'property') throw new Error('Expected a property');
+    firstProperty.setId = 'missing';
+    map.decks[0].cards[0].effect = { type: 'move-to', spaceId: 'missing', collectStart: true };
+    expect(validateMap(map).join(' ')).toContain('valid set');
+    expect(validateMap(map).join(' ')).toContain('missing space');
+  });
+});

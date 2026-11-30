@@ -1,0 +1,32 @@
+import { z } from 'zod';
+import type { BoardMap } from './types';
+
+const id = z.string().max(100);
+const integer = z.number().int().min(-1000000).max(1000000);
+const space = z.discriminatedUnion('type', [
+  z.object({ id, type: z.literal(['start', 'jail', 'parking', 'go-to-jail']), name: z.string().max(100) }),
+  z.object({ id, type: z.literal('property'), name: z.string().max(100), setId: id, price: integer, rent: z.tuple([integer, integer, integer, integer, integer, integer]) }),
+  z.object({ id, type: z.literal(['station', 'utility']), name: z.string().max(100), price: integer }),
+  z.object({ id, type: z.literal('tax'), name: z.string().max(100), amount: integer }),
+  z.object({ id, type: z.literal('card'), name: z.string().max(100), deckId: id }),
+]);
+const effect = z.discriminatedUnion('type', [
+  z.object({ type: z.literal(['collect', 'pay', 'pay-each', 'collect-from-each']), amount: integer }),
+  z.object({ type: z.literal('move-to'), spaceId: id, collectStart: z.boolean() }),
+  z.object({ type: z.literal('move-by'), spaces: integer }),
+  z.object({ type: z.literal('go-to-jail') }), z.object({ type: z.literal('get-out-of-jail') }),
+  z.object({ type: z.literal('repairs'), house: integer, hotel: integer }),
+]);
+const schema = z.object({
+  version: z.literal(1), name: z.string().max(100), description: z.string().max(1000),
+  theme: z.object({ board: z.string().regex(/^#[0-9a-f]{6}$/i), accent: z.string().regex(/^#[0-9a-f]{6}$/i) }),
+  startCash: integer, salary: integer,
+  spaces: z.array(space).length(40),
+  sets: z.array(z.object({ id, name: z.string().max(100), color: z.string().regex(/^#[0-9a-f]{6}$/i), houseCost: integer })).max(20),
+  decks: z.array(z.object({ id, name: z.string().max(100), cards: z.array(z.object({ id, text: z.string().max(200), effect })).max(100) })).max(10),
+});
+
+export function parseMap(value: unknown): BoardMap | null {
+  const parsed = schema.safeParse(value);
+  return parsed.success ? parsed.data as BoardMap : null;
+}

@@ -1,0 +1,50 @@
+export type ColorSet = { id: string; name: string; color: string; houseCost: number };
+
+export type Space =
+  | { id: string; type: 'start' | 'jail' | 'parking' | 'go-to-jail'; name: string }
+  | { id: string; type: 'property'; name: string; setId: string; price: number; rent: [number, number, number, number, number, number] }
+  | { id: string; type: 'station' | 'utility'; name: string; price: number }
+  | { id: string; type: 'tax'; name: string; amount: number }
+  | { id: string; type: 'card'; name: string; deckId: string };
+
+export type CardEffect =
+  | { type: 'collect' | 'pay'; amount: number }
+  | { type: 'move-to'; spaceId: string; collectStart: boolean }
+  | { type: 'move-by'; spaces: number }
+  | { type: 'go-to-jail' | 'get-out-of-jail' }
+  | { type: 'pay-each' | 'collect-from-each'; amount: number }
+  | { type: 'repairs'; house: number; hotel: number };
+
+export type Card = { id: string; text: string; effect: CardEffect };
+export type Deck = { id: string; name: string; cards: Card[] };
+export type BoardMap = {
+  version: 1;
+  name: string;
+  description: string;
+  theme: { board: string; accent: string };
+  startCash: number;
+  salary: number;
+  spaces: Space[];
+  sets: ColorSet[];
+  decks: Deck[];
+};
+
+export type GameSettings = {
+  maxPlayers: number;
+  privateRoom: boolean;
+  allowBots: boolean;
+  doubleSetRent: boolean;
+  vacationCash: boolean;
+  auction: boolean;
+  noRentInJail: boolean;
+  mortgage: boolean;
+  evenBuild: boolean;
+  startingCash: number;
+  randomizeOrder: boolean;
+};
+
+export const defaultSettings: GameSettings = {
+  maxPlayers: 4, privateRoom: true, allowBots: false, doubleSetRent: true,
+  vacationCash: false, auction: true, noRentInJail: false, mortgage: true,
+  evenBuild: true, startingCash: 1500, randomizeOrder: true,
+};

@@ -1,0 +1,10 @@
+node_modules/
+.npm-cache/
+dist/
+.vercel/
+.env*
+!.env.example
+*.log
+.cli-tools/
+.agents/
+.codex/
