@@ -2,17 +2,22 @@ import type { BoardMap, GameSettings } from './types';
 import { buildingChangeError, mortgageError, mortgageValue, rentFor, unmortgageCost, type Holdings } from './economy';
 import { validateMap } from './validate-map';
 
-export type Player = { id: string; name: string; cash: number; position: number; inJail: boolean; jailTurns: number; bankrupt: boolean; jailCards: { deckId: string; cardId: string }[] };
-export type TurnPhase = 'roll' | 'buy' | 'end' | 'debt' | 'card' | 'auction' | 'payments' | 'jail-move' | 'jail-release' | 'finished';
+export type Player = { id: string; name: string; isBot: boolean; cash: number; position: number; inJail: boolean; jailTurns: number; bankrupt: boolean; jailCards: { deckId: string; cardId: string }[] };
+export type TurnPhase = 'roll' | 'buy' | 'end' | 'debt' | 'card' | 'auction' | 'trade' | 'payments' | 'jail-move' | 'jail-release' | 'finished';
 export type Debt = { playerId: string; creditorId: string | null; amount: number; reason: string; resume: TurnPhase; toVacation: boolean };
-export type Payment = { playerId: string; creditorId: string; amount: number };
-export type Auction = { bidders: string[]; turn: string; highestBidder: string | null; bid: number };
+export type Payment = { playerId: string; creditorId: string | null; amount: number };
+export type Auction = { bidders: string[]; turn: string; highestBidder: string | null; bid: number; reason: 'declined' | 'bankruptcy' };
+export type TradeOffer = { from: string; to: string; giveCash: number; receiveCash: number; giveProperties: string[]; receiveProperties: string[]; giveCards: { deckId: string; cardId: string }[]; receiveCards: { deckId: string; cardId: string }[]; resume: TurnPhase };
 export type GameState = {
   map: BoardMap; settings: GameSettings; players: Player[]; holdings: Holdings;
   current: number; phase: TurnPhase; doubles: number; dice: [number, number] | null;
   pendingSpace: string | null; pendingDeck: string | null; debt: Debt | null; auction: Auction | null; vacationPot: number;
   deckOrder: Record<string, string[]>;
   paymentQueue: Payment[];
+  paymentResume: TurnPhase;
+  trade: TradeOffer | null;
+  liquidationQueue: string[];
+  winner: string | null;
   log: string[];
 };
 
@@ -34,15 +39,16 @@ export function shuffle<T>(values: T[], randomInt: (max: number) => number = sec
   return result;
 }
 
-export function newGame(map: BoardMap, settings: GameSettings, players: Array<{ id: string; name: string }>, randomInt: (max: number) => number = secureRandomInt): GameState {
+export function newGame(map: BoardMap, settings: GameSettings, players: Array<{ id: string; name: string; isBot?: boolean }>, randomInt: (max: number) => number = secureRandomInt): GameState {
   if (validateMap(map).length) throw new Error('The map is not valid.');
   if (!Number.isInteger(settings.maxPlayers) || settings.maxPlayers < 2 || settings.maxPlayers > 8 || !Number.isSafeInteger(settings.startingCash) || settings.startingCash < 0 || settings.startingCash > 1000000) throw new Error('Invalid game settings.');
   if (players.length < 2 || players.length > settings.maxPlayers || new Set(players.map((p) => p.id)).size !== players.length || players.some((p) => !p.id.trim() || !p.name.trim() || p.name.length > 30)) throw new Error('Invalid player list.');
+  if (!settings.allowBots && players.some((player) => player.isBot)) throw new Error('Bots are disabled for this room.');
   return {
     map: structuredClone(map), settings: structuredClone(settings),
-    players: (settings.randomizeOrder ? shuffle(players, randomInt) : players).map((player) => ({ ...player, cash: settings.startingCash, position: 0, inJail: false, jailTurns: 0, bankrupt: false, jailCards: [] })),
+    players: (settings.randomizeOrder ? shuffle(players, randomInt) : players).map((player) => ({ ...player, isBot: player.isBot === true, cash: settings.startingCash, position: 0, inJail: false, jailTurns: 0, bankrupt: false, jailCards: [] })),
     holdings: Object.fromEntries(map.spaces.filter((space) => 'price' in space).map((space) => [space.id, { owner: null, buildings: 0, mortgaged: false }])),
-    current: 0, phase: 'roll', doubles: 0, dice: null, pendingSpace: null, pendingDeck: null, debt: null, auction: null, vacationPot: 0, deckOrder: Object.fromEntries(map.decks.map((deck) => [deck.id, shuffle(deck.cards.map((card) => card.id), randomInt)])), paymentQueue: [], log: [],
+    current: 0, phase: 'roll', doubles: 0, dice: null, pendingSpace: null, pendingDeck: null, debt: null, auction: null, vacationPot: 0, deckOrder: Object.fromEntries(map.decks.map((deck) => [deck.id, shuffle(deck.cards.map((card) => card.id), randomInt)])), paymentQueue: [], paymentResume: 'end', trade: null, liquidationQueue: [], winner: null, log: [],
   };
 }
 
@@ -128,16 +134,73 @@ export function settleDebt(state: GameState, actor: string): GameState {
   return next;
 }
 
+export function declareBankruptcy(state: GameState, actor: string): GameState {
+  if (state.phase !== 'debt' || !state.debt || state.debt.playerId !== actor) throw new Error('No debt is owed by this player.');
+  const debtor = state.players.find((player) => player.id === actor);
+  if (!debtor || debtor.bankrupt) throw new Error('Player not found.');
+  const assets = state.map.spaces.filter((space) => 'price' in space && state.holdings[space.id]?.owner === actor);
+  let buildingProceeds = 0; let mortgageProceeds = 0;
+  for (const space of assets) {
+    const holding = state.holdings[space.id];
+    if (space.type === 'property') {
+      const cost = state.map.sets.find((set) => set.id === space.setId)!.houseCost;
+      buildingProceeds += holding.buildings * Math.floor(cost / 2);
+    }
+    if (state.settings.mortgage && !holding.mortgaged && 'price' in space) mortgageProceeds += mortgageValue(space.price);
+  }
+  if (debtor.cash + buildingProceeds + mortgageProceeds >= state.debt.amount) throw new Error('Raise cash from your assets before declaring bankruptcy.');
+  const next = structuredClone(state); const debt = next.debt!; const player = next.players.find((item) => item.id === actor)!;
+  const creditor = debt.creditorId ? next.players.find((item) => item.id === debt.creditorId && !item.bankrupt) : undefined;
+  if (debt.creditorId && !creditor) throw new Error('Creditor not found.');
+  player.cash += buildingProceeds;
+  if (creditor) creditor.cash += player.cash;
+  else if (debt.toVacation && next.settings.vacationCash) next.vacationPot += player.cash;
+  player.cash = 0; player.bankrupt = true; next.debt = null;
+  const transferFees: Payment[] = [];
+  for (const space of assets) {
+    const holding = next.holdings[space.id]; holding.buildings = 0;
+    if (creditor && 'price' in space) {
+      holding.owner = creditor.id;
+      if (holding.mortgaged) transferFees.push({ playerId: creditor.id, creditorId: null, amount: unmortgageCost(space.price) - mortgageValue(space.price) });
+    } else { holding.owner = null; holding.mortgaged = false; next.liquidationQueue.push(space.id); }
+  }
+  for (const card of player.jailCards) {
+    if (creditor) creditor.jailCards.push(card);
+    else next.deckOrder[card.deckId].push(card.cardId);
+  }
+  player.jailCards = [];
+  next.log.push(`${player.name} went bankrupt.`);
+  if (debt.resume !== 'payments') next.paymentResume = debt.resume;
+  next.paymentQueue = [...transferFees, ...next.paymentQueue];
+  processPayments(next);
+  return next;
+}
+
 function processPayments(state: GameState) {
   state.phase = 'payments';
   while (state.paymentQueue.length) {
     const payment = state.paymentQueue.shift()!;
     const player = state.players.find((item) => item.id === payment.playerId);
-    if (!player || player.bankrupt) continue;
-    charge(state, player, payment.amount, payment.creditorId, 'to another player', false);
+    if (!player || player.bankrupt || (payment.creditorId && state.players.find((p) => p.id === payment.creditorId)?.bankrupt)) continue;
+    charge(state, player, payment.amount, payment.creditorId, payment.creditorId ? 'to another player' : 'to the bank', !payment.creditorId);
     if (state.debt) return;
   }
-  state.phase = 'end';
+  finishBankruptcyFlow(state);
+}
+
+function finishBankruptcyFlow(state: GameState) {
+  const active = state.players.filter((player) => !player.bankrupt);
+  if (active.length === 1) { state.winner = active[0].id; state.phase = 'finished'; state.liquidationQueue = []; return; }
+  if (state.liquidationQueue.length) {
+    const bidders = active.map((player) => player.id);
+    state.pendingSpace = state.liquidationQueue.shift()!;
+    state.auction = { bidders, turn: bidders[0], highestBidder: null, bid: 0, reason: 'bankruptcy' };
+    state.phase = 'auction'; return;
+  }
+  if (currentPlayer(state).bankrupt) {
+    do { state.current = (state.current + 1) % state.players.length; } while (currentPlayer(state).bankrupt);
+    state.doubles = 0; state.dice = null; state.phase = 'roll';
+  } else state.phase = state.paymentResume;
 }
 
 /** Draw the next server-shuffled card, applying its effect to the game. */
@@ -173,6 +236,7 @@ export function drawCard(state: GameState, actor: string): GameState {
     land(next, player, next.dice ? next.dice[0] + next.dice[1] : 0);
   } else if (effect.type === 'pay-each' || effect.type === 'collect-from-each') {
     next.paymentQueue = next.players.filter((other) => other.id !== actor && !other.bankrupt).map((other) => effect.type === 'pay-each' ? { playerId: actor, creditorId: other.id, amount: effect.amount } : { playerId: other.id, creditorId: actor, amount: effect.amount });
+    next.paymentResume = 'end';
     processPayments(next);
   }
   return next;
@@ -210,7 +274,7 @@ export function declineProperty(state: GameState, actor: string): GameState {
   if (!next.settings.auction) next.pendingSpace = null;
   else {
     const bidders = next.players.filter((player) => !player.bankrupt).map((player) => player.id);
-    next.auction = { bidders, turn: actor, highestBidder: null, bid: 0 };
+    next.auction = { bidders, turn: actor, highestBidder: null, bid: 0, reason: 'declined' };
   }
   return next;
 }
@@ -224,7 +288,11 @@ function advanceAuction(state: GameState, actor: string) {
       state.holdings[state.pendingSpace!].owner = winner.id;
       state.log.push(`${winner.name} won the auction for $${auction.bid}.`);
     } else state.log.push('The auction ended without a buyer.');
-    state.auction = null; state.pendingSpace = null; state.phase = 'end'; return;
+    const reason = auction.reason;
+    state.auction = null; state.pendingSpace = null;
+    if (reason === 'bankruptcy') finishBankruptcyFlow(state);
+    else state.phase = 'end';
+    return;
   }
   const order = state.players.map((player) => player.id);
   let index = order.indexOf(actor);
@@ -246,6 +314,59 @@ export function auctionAction(state: GameState, actor: string, bid: number | nul
   advanceAuction(next, actor); return next;
 }
 
+function validateTrade(state: GameState, offer: TradeOffer) {
+  const from = state.players.find((player) => player.id === offer.from);
+  const to = state.players.find((player) => player.id === offer.to);
+  if (!from || !to || from.id === to.id || from.bankrupt || to.bankrupt) throw new Error('Invalid trade players.');
+  if (!Number.isSafeInteger(offer.giveCash) || !Number.isSafeInteger(offer.receiveCash) || offer.giveCash < 0 || offer.receiveCash < 0 || from.cash < offer.giveCash || to.cash < offer.receiveCash) throw new Error('Invalid trade cash.');
+  const properties = [...offer.giveProperties, ...offer.receiveProperties];
+  if (new Set(properties).size !== properties.length) throw new Error('A property can appear only once.');
+  for (const [ids, owner] of [[offer.giveProperties, from.id], [offer.receiveProperties, to.id]] as const) {
+    for (const id of ids) {
+      const space = state.map.spaces.find((item) => item.id === id);
+      if (!space || !('price' in space) || state.holdings[id]?.owner !== owner) throw new Error('A property is not owned by the offered player.');
+      if (space.type === 'property' && state.map.spaces.some((item) => item.type === 'property' && item.setId === space.setId && (state.holdings[item.id]?.buildings ?? 0) > 0)) throw new Error('Sell the buildings in the set before trading.');
+    }
+  }
+  for (const [cards, owner] of [[offer.giveCards, from], [offer.receiveCards, to]] as const) {
+    const keys = cards.map((card) => `${card.deckId}\0${card.cardId}`);
+    if (new Set(keys).size !== keys.length || cards.some((card) => !owner.jailCards.some((held) => held.deckId === card.deckId && held.cardId === card.cardId))) throw new Error('A jail card is not held by the offered player.');
+  }
+}
+
+export function proposeTrade(state: GameState, actor: string, proposal: Omit<TradeOffer, 'from' | 'resume'>): GameState {
+  if (!['roll', 'buy', 'end'].includes(state.phase) || currentPlayer(state).id !== actor) throw new Error('You cannot propose a trade now.');
+  const offer: TradeOffer = { ...structuredClone(proposal), from: actor, resume: state.phase };
+  validateTrade(state, offer);
+  const next = structuredClone(state); next.trade = offer; next.phase = 'trade'; return next;
+}
+
+export function respondToTrade(state: GameState, actor: string, accept: boolean): GameState {
+  if (state.phase !== 'trade' || !state.trade || (actor !== state.trade.to && !(actor === state.trade.from && !accept))) throw new Error('You cannot respond to this trade.');
+  const next = structuredClone(state); const offer = next.trade!; next.trade = null; next.phase = offer.resume;
+  if (!accept) return next;
+  validateTrade(next, offer);
+  const from = next.players.find((player) => player.id === offer.from)!;
+  const to = next.players.find((player) => player.id === offer.to)!;
+  from.cash += offer.receiveCash - offer.giveCash; to.cash += offer.giveCash - offer.receiveCash;
+  for (const id of offer.giveProperties) next.holdings[id].owner = to.id;
+  for (const id of offer.receiveProperties) next.holdings[id].owner = from.id;
+  for (const [cards, sender, recipient] of [[offer.giveCards, from, to], [offer.receiveCards, to, from]] as const) {
+    for (const card of cards) {
+      const index = sender.jailCards.findIndex((held) => held.deckId === card.deckId && held.cardId === card.cardId);
+      recipient.jailCards.push(sender.jailCards.splice(index, 1)[0]);
+    }
+  }
+  next.log.push(`${from.name} and ${to.name} completed a trade.`);
+  next.paymentQueue = [...offer.giveProperties.map((id) => ({ id, owner: to.id })), ...offer.receiveProperties.map((id) => ({ id, owner: from.id }))].flatMap(({ id, owner }) => {
+    const space = next.map.spaces.find((item) => item.id === id);
+    if (!space || !('price' in space) || !next.holdings[id].mortgaged) return [];
+    return [{ playerId: owner, creditorId: null, amount: unmortgageCost(space.price) - mortgageValue(space.price) }];
+  });
+  if (next.paymentQueue.length) { next.paymentResume = offer.resume; processPayments(next); }
+  return next;
+}
+
 export function changeBuilding(state: GameState, actor: string, spaceId: string, delta: 1 | -1): GameState {
   if (!['roll', 'buy', 'end', 'debt'].includes(state.phase) || (state.phase === 'debt' ? state.debt?.playerId !== actor : currentPlayer(state).id !== actor)) throw new Error('You cannot manage buildings now.');
   const player = state.players.find((item) => item.id === actor);
@@ -264,6 +385,19 @@ export function changeBuilding(state: GameState, actor: string, spaceId: string,
   const cost = next.map.sets.find((set) => set.id === space.setId)!.houseCost;
   next.holdings[spaceId].buildings += delta;
   next.players.find((item) => item.id === actor)!.cash += delta === 1 ? -cost : Math.floor(cost / 2);
+  return next;
+}
+
+/** Sell the entire set back to the bank, including hotels when no houses are available. */
+export function sellSetBuildings(state: GameState, actor: string, setId: string): GameState {
+  if (!['roll', 'buy', 'end', 'debt'].includes(state.phase) || (state.phase === 'debt' ? state.debt?.playerId !== actor : currentPlayer(state).id !== actor)) throw new Error('You cannot sell buildings now.');
+  const set = state.map.sets.find((item) => item.id === setId);
+  const spaces = state.map.spaces.filter((item) => item.type === 'property' && item.setId === setId);
+  if (!set || !spaces.length || spaces.some((space) => state.holdings[space.id]?.owner !== actor) || !spaces.some((space) => state.holdings[space.id].buildings > 0)) throw new Error('There are no buildings to sell in this set.');
+  const next = structuredClone(state);
+  let refund = 0;
+  for (const space of spaces) { const holding = next.holdings[space.id]; refund += holding.buildings * Math.floor(set.houseCost / 2); holding.buildings = 0; }
+  next.players.find((player) => player.id === actor)!.cash += refund;
   return next;
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { classicMap } from './classic-map';
 import { defaultSettings } from './types';
-import { auctionAction, buyProperty, declineProperty, drawCard, endTurn, newGame, roll, settleDebt, useJailCard } from './turns';
+import { auctionAction, buyProperty, declareBankruptcy, declineProperty, drawCard, endTurn, newGame, proposeTrade, respondToTrade, roll, settleDebt, useJailCard } from './turns';
 
 const fresh = () => newGame(classicMap, { ...defaultSettings, randomizeOrder: false }, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]);
 describe('turn foundations', () => {
@@ -88,5 +88,35 @@ describe('turn foundations', () => {
     const settled = settleDebt(owing, 'b');
     expect(settled.phase).toBe('end');
     expect(settled.players[0].cash).toBe(1510);
+  });
+  it('requires the recipient to accept a trade and collects mortgage interest', () => {
+    const game = fresh();
+    game.holdings.cobbler = { owner: 'a', buildings: 0, mortgaged: true };
+    const offer = proposeTrade(game, 'a', { to: 'b', giveCash: 0, receiveCash: 20, giveProperties: ['cobbler'], receiveProperties: [], giveCards: [], receiveCards: [] });
+    expect(() => respondToTrade(offer, 'a', true)).toThrow();
+    const traded = respondToTrade(offer, 'b', true);
+    expect(traded.holdings.cobbler.owner).toBe('b');
+    expect(traded.players[0].cash).toBe(1520);
+    expect(traded.players[1].cash).toBe(1477);
+    expect(traded.phase).toBe('roll');
+  });
+  it('auctions a bankrupt player’s bank-owned properties before moving to the next turn', () => {
+    const game = newGame(classicMap, { ...defaultSettings, randomizeOrder: false }, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }]);
+    game.players[0].cash = 0; game.holdings.cobbler.owner = 'a';
+    const owing = roll(game, 'a', [1, 3]);
+    const bankrupt = declareBankruptcy(owing, 'a');
+    expect(bankrupt.players[0].bankrupt).toBe(true);
+    expect(bankrupt.auction?.reason).toBe('bankruptcy');
+    const bPasses = auctionAction(bankrupt, 'b', null);
+    const allPass = auctionAction(bPasses, 'c', null);
+    expect(allPass.holdings.cobbler.owner).toBeNull();
+    expect(allPass.current).toBe(1);
+    expect(allPass.phase).toBe('roll');
+  });
+  it('ends the game when only one player remains', () => {
+    const game = fresh(); game.players[0].cash = 0;
+    const bankrupt = declareBankruptcy(roll(game, 'a', [1, 3]), 'a');
+    expect(bankrupt.phase).toBe('finished');
+    expect(bankrupt.winner).toBe('b');
   });
 });
