@@ -28,4 +28,15 @@ describe('map validation', () => {
     expect(validateMap(map).length).toBeGreaterThan(0);
     expect(parseMap(map)).toBeNull();
   });
+  it('preserves custom transport economics and rejects negative rent', () => {
+    const map = structuredClone(classicMap);
+    const station = map.spaces[5]; const utility = map.spaces[12];
+    if (station.type !== 'station' || utility.type !== 'utility') throw new Error('Expected station and utility');
+    station.rents = [30, 75, 150, 300]; utility.multipliers = [6, 12];
+    expect(parseMap(map)?.spaces[5]).toMatchObject({ rents: [30, 75, 150, 300] });
+    expect(parseMap(map)?.spaces[12]).toMatchObject({ multipliers: [6, 12] });
+    expect(validateMap(map)).toEqual([]);
+    station.rents[0] = -1;
+    expect(validateMap(map).join(' ')).toContain('valid station rents');
+  });
 });

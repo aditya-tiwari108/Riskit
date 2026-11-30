@@ -29,6 +29,16 @@ describe('property economy', () => {
   it('counts a mortgaged station toward the set when charging rent elsewhere', () => {
     expect(rentFor(classicMap, defaultSettings, holdings, classicMap.spaces[5], 7, false)).toBe(50);
   });
+  it('uses custom station rents and utility multipliers from a map', () => {
+    const map = structuredClone(classicMap);
+    const station = map.spaces[5]; const utility = map.spaces[12];
+    if (station.type !== 'station' || utility.type !== 'utility') throw new Error('Expected station and utility');
+    station.rents = [30, 75, 150, 300]; utility.multipliers = [6, 12];
+    const owned = { ...holdings, electric: { owner: 'a', buildings: 0, mortgaged: false }, water: { owner: 'a', buildings: 0, mortgaged: false } };
+    expect(rentFor(map, defaultSettings, owned, station, 7, false)).toBe(75);
+    expect(rentFor(map, defaultSettings, owned, utility, 7, false)).toBe(84);
+    expect(rentFor(classicMap, defaultSettings, owned, classicMap.spaces[12], 7, false)).toBe(70);
+  });
   it('enforces even building and prohibits mortgaging an improved set', () => {
     const built = { ...holdings, cobbler: { ...holdings.cobbler, buildings: 1 } };
     expect(buildingChangeError(classicMap, defaultSettings, built, 'a', 'cobbler', 1, 100)).toContain('evenly');

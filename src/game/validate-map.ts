@@ -34,6 +34,8 @@ export function validateMap(map: BoardMap): string[] {
     if (!space.name.trim()) errors.push(`Space ${space.id} needs a name.`);
     if (space.type === 'property' && (!setIds.has(space.setId) || !money(space.price) || space.rent.length !== 6 || !space.rent.every(money))) errors.push(`Property “${space.name}” needs a valid set, price and six rent values.`);
     if ((space.type === 'station' || space.type === 'utility') && !money(space.price)) errors.push(`“${space.name}” needs a valid price.`);
+    if (space.type === 'station' && space.rents && !space.rents.every(money)) errors.push(`“${space.name}” needs valid station rents.`);
+    if (space.type === 'utility' && space.multipliers && !space.multipliers.every(money)) errors.push(`“${space.name}” needs valid utility multipliers.`);
     if (space.type === 'tax' && !money(space.amount)) errors.push(`“${space.name}” needs a valid tax.`);
     if (space.type === 'card' && !deckIds.has(space.deckId)) errors.push(`“${space.name}” needs a valid deck.`);
   }

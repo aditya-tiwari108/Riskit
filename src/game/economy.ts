@@ -18,11 +18,11 @@ export function rentFor(map: BoardMap, settings: GameSettings, holdings: Holding
   }
   if (space.type === 'station') {
     const count = map.spaces.filter((s) => s.type === 'station' && holdings[s.id]?.owner === holding.owner).length;
-    return count ? 25 * 2 ** (count - 1) : 0;
+    return count ? (space.rents?.[count - 1] ?? 25 * 2 ** (count - 1)) : 0;
   }
   if (space.type === 'utility') {
     const count = map.spaces.filter((s) => s.type === 'utility' && holdings[s.id]?.owner === holding.owner).length;
-    return diceTotal * (count >= 2 ? 10 : 4);
+    return diceTotal * (space.multipliers?.[count >= 2 ? 1 : 0] ?? (count >= 2 ? 10 : 4));
   }
   return 0;
 }

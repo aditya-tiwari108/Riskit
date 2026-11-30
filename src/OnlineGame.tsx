@@ -20,6 +20,7 @@ function position(index: number) {
 export function OnlineGame({ initialRoom, inviteSecret, onExit }: Props) {
   const [room, setRoom] = useState(initialRoom);
   const [error, setError] = useState('');
+  const [connectionError, setConnectionError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState(0);
   const [bid, setBid] = useState(10);
@@ -36,7 +37,8 @@ export function OnlineGame({ initialRoom, inviteSecret, onExit }: Props) {
     try {
       const latest = await roomRequest<RoomView>({ type: 'get', roomId: initialRoom.id });
       setRoom((current) => latest.version >= current.version ? latest : current);
-    } catch { setError('Connection interrupted. Trying to reconnect…'); }
+      setConnectionError(false);
+    } catch { setConnectionError(true); }
   }, [initialRoom.id]);
 
   useEffect(() => {
@@ -86,7 +88,7 @@ export function OnlineGame({ initialRoom, inviteSecret, onExit }: Props) {
   // The version changes after each successful batch; refreshes with the same version do not restart the timer.
   }, [botPending, busy, room.version]);
 
-  return <main className="online-page"><div className="online-top"><button className="back" onClick={onExit}><ArrowLeft size={16} /> Back home</button><div className="room-label">ROOM <strong>{room.id.slice(0, 8).toUpperCase()}</strong></div><button className="outline-button" onClick={() => void refresh()}><RefreshCw size={15} /> Refresh</button></div>{error && <div className="online-error" role="alert">{error}</div>}
+  return <main className="online-page"><div className="online-top"><button className="back" onClick={onExit}><ArrowLeft size={16} /> Back home</button><div className="room-label">ROOM <strong>{room.id.slice(0, 8).toUpperCase()}</strong></div><button className="outline-button" onClick={() => void refresh()}><RefreshCw size={15} /> Refresh</button></div>{connectionError && <div className="online-error" role="status">Connection interrupted. Trying to reconnect…</div>}{error && <div className="online-error" role="alert">{error}</div>}
     {room.status === 'lobby' && <div className="lobby-layout"><div className="lobby-board"><Board map={room.map}><div className="center-dice"><Die value={1} /><Die value={1} /></div>{host ? <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}>Start game</button> : <p>Waiting for the host</p>}<p>Joined room {room.id.slice(0, 8).toUpperCase()}</p></Board></div><div className="lobby-panels"><section className="panel lobby-main"><div className="eyebrow"><span className="eyebrow-line" /> THE TABLE IS OPEN</div><h1>Gather your people<span className="brand-dot">.</span></h1><p>Share the invitation, then start when everyone is ready.</p><div className="lobby-list">{room.seats.map((seat, index) => <div className="lobby-seat" key={seat.id}><span className={`player-token token-${index % 8}`}>{seat.name.slice(0, 1).toUpperCase()}</span><div><strong>{seat.name}</strong><small>{seat.id === room.hostSeatId ? 'Host' : seat.isBot ? 'Bot' : 'Player'}{seat.id === room.yourSeatId ? ' · You' : ''}</small></div>{host && seat.isBot && <button className="text-button remove-bot" disabled={busy} onClick={() => void send({ type: 'remove-bot', seatId: seat.id })}>Remove</button>}</div>)}{Array.from({ length: room.settings.maxPlayers - room.seats.length }, (_, index) => <div className="lobby-seat empty" key={index}><span className="empty-token">+</span><div><strong>Open seat</strong><small>Waiting for a player</small></div></div>)}</div><div className="lobby-actions"><button className="outline-button" disabled={busy} onClick={() => void leave()}>Leave room</button>{host && room.settings.allowBots && room.seats.length < room.settings.maxPlayers && <button className="outline-button" disabled={busy} onClick={() => void send({ type: 'add-bot', name: `Bot ${room.seats.filter((seat) => seat.isBot).length + 1}` })}><Plus size={16} /> Add bot</button>}{host && <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}>Start game</button>}</div>{!host && <p className="muted">The host will start the game.</p>}</section><aside className="panel lobby-side"><div className="section-number">INVITATION</div><h2>Bring your friends.</h2><p>Anyone with this link can request a seat while the room is open.</p>{inviteSecret ? <div className="invite-controls"><label htmlFor="invite-link" className="sr-only">Invitation link</label><input id="invite-link" readOnly value={invitation(room.id, inviteSecret)} onFocus={(event) => event.currentTarget.select()} /><button className="outline-button" onClick={() => { void navigator.clipboard.writeText(invitation(room.id, inviteSecret)).then(() => setCopied(true)).catch(() => setError('Select the invitation link to copy it.')); }}><Copy size={15} /> {copied ? 'Copied' : 'Copy'}</button></div> : <p className="muted">Ask the host for the invite link.</p>}<div className="divider" /><div className="section-number">THE BOARD</div><h2>{room.map.name}</h2><p>{room.map.description}</p></aside></div></div>}
     {game && <div className="game-layout"><div><div className="game-board" style={{ background: room.map.theme.board, "--board-text": boardTextColor(room.map.theme.board) } as React.CSSProperties}>{room.map.spaces.map((item, index) => {
       const set = item.type === 'property' ? room.map.sets.find((group) => group.id === item.setId) : undefined;
@@ -101,8 +103,8 @@ export function OnlineGame({ initialRoom, inviteSecret, onExit }: Props) {
 
 function SpaceDetails({ space, map }: { space: Space; map: BoardMap }) {
   if (space.type === 'property') return <div className="space-details"><p>Building cost: {dollars(map.sets.find((set) => set.id === space.setId)?.houseCost ?? 0)}</p><dl>{space.rent.map((rent, index) => <div key={index}><dt>{index === 0 ? 'Base rent' : index === 5 ? 'Hotel' : `${index} house${index === 1 ? '' : 's'}`}</dt><dd>{dollars(rent)}</dd></div>)}</dl></div>;
-  if (space.type === 'station') return <p>Rent increases with each station owned: $25, $50, $100, or $200.</p>;
-  if (space.type === 'utility') return <p>Rent is 4× the dice total for one utility, or 10× for both.</p>;
+  if (space.type === 'station') { const count = map.spaces.filter((item) => item.type === 'station').length; return <div className="space-details"><dl>{Array.from({ length: count }, (_, index) => <div key={index}><dt>{index + 1} station{index ? 's' : ''}</dt><dd>{dollars(space.rents?.[index] ?? 25 * 2 ** index)}</dd></div>)}</dl></div>; }
+  if (space.type === 'utility') { const [one, two] = space.multipliers ?? [4, 10]; return <p>Rent is {one}× the dice total for one utility, or {two}× for two or more.</p>; }
   if (space.type === 'tax') return <p>Pay {dollars(space.amount)} to the bank.</p>;
   return null;
 }
