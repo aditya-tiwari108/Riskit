@@ -4,7 +4,7 @@ Riskit is a free, browser-based property trading game for friends. Guests can jo
 
 ## Room settings
 
-The host can choose a player limit, room privacy, whether bots can join, a board, starting cash and whether to randomize player order. Gameplay switches include double base rent for a complete undeveloped set, taxes and bank payments accumulating on the vacation space, auctions for declined properties, no rent collection while the owner is in jail, mortgages, and even building and selling across a set. Settings are locked into a game when it starts; maps are copied into the game so later edits cannot change an ongoing match.
+The host can choose a player limit, room privacy, whether bots can join, a board, starting cash and whether to randomize player order. Gameplay switches include double base rent for a complete undeveloped set, taxes and bank payments accumulating on the vacation space, auctions for declined properties, no rent collection while the owner is in jail, mortgages, and even building and selling across a set. Settings and the selected map are copied into the room when it is created, so later edits cannot change an ongoing match.
 
 ## Game requirements
 
