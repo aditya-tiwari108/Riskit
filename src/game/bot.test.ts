@@ -35,7 +35,7 @@ it('completes games with different house rules and player counts', () => {
   for (let scenario = 0; scenario < 12; scenario++) {
     let seed = scenario * 7919 + 17;
     const random = (max: number) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return Math.floor(seed / 0x100000000 * max); };
-    const playerCount = 2 + scenario % 3;
+    const playerCount = [2, 3, 4, 6, 8][scenario % 5];
     const settings = { ...defaultSettings, allowBots: true, maxPlayers: playerCount,
       auction: (scenario & 1) !== 0, mortgage: (scenario & 2) !== 0,
       evenBuild: (scenario & 4) !== 0, vacationCash: (scenario & 8) !== 0,
@@ -47,6 +47,14 @@ it('completes games with different house rules and player counts', () => {
       const next = stepBot(state, actor, random);
       if (!next) throw new Error(`Scenario ${scenario}: bot stopped during ${state.phase}.`);
       state = next;
+      if (steps % 25 === 0) {
+        const holdings = Object.values(state.holdings);
+        const houses = holdings.reduce((sum, holding) => sum + (holding.buildings < 5 ? holding.buildings : 0), 0);
+        const hotels = holdings.filter((holding) => holding.buildings === 5).length;
+        if (houses > 32 || hotels > 12 || state.players.some((player) => !Number.isSafeInteger(player.cash) || player.cash < 0 || player.position < 0 || player.position >= state.map.spaces.length)) {
+          throw new Error(`Scenario ${scenario}: invalid game state after step ${steps}.`);
+        }
+      }
     }
     expect(state.phase, `scenario ${scenario}`).toBe('finished');
     expect(state.players.filter((player) => !player.bankrupt)).toHaveLength(1);
