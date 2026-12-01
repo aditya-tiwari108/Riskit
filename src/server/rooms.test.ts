@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { classicMap } from '../game/classic-map';
 import { defaultSettings } from '../game/types';
-import { actInRoom, createRoom, getRoom, joinRoom, startRoom, type RoomStore, type StoredRoom } from './rooms';
+import { actInRoom, createRoom, getRoom, joinRoom, startRoom, updateLobby, type RoomStore, type StoredRoom } from './rooms';
 
 class MemoryStore implements RoomStore {
   room: StoredRoom | null = null;
@@ -39,4 +39,20 @@ it('keeps private rooms and hidden card order away from outsiders, and rejects s
   const result = await actInRoom(store, 'host', id, started.version, crypto.randomUUID(), { type: 'roll' });
   expect(result.version).toBe(started.version + 1);
   await expect(actInRoom(store, 'host', id, started.version, crypto.randomUUID(), { type: 'roll' })).rejects.toThrow('refresh');
+});
+
+it('syncs host lobby settings while rejecting stale, non-host and invalid changes', async () => {
+  const store = new MemoryStore();
+  const created = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: defaultSettings });
+  const joined = await joinRoom(store, 'guest', created.room.id, 'Guest', created.inviteSecret);
+  const updatedSettings = { ...joined.settings, startingCash: 2000, maxPlayers: 3 };
+  await expect(updateLobby(store, 'guest', joined.id, joined.version, crypto.randomUUID(), { settings: updatedSettings, map: classicMap })).rejects.toThrow('Only the host');
+  await expect(updateLobby(store, 'host', joined.id, created.room.version, crypto.randomUUID(), { settings: updatedSettings, map: classicMap })).rejects.toThrow('refresh');
+  await expect(updateLobby(store, 'host', joined.id, joined.version, crypto.randomUUID(), { settings: { ...updatedSettings, maxPlayers: 1 }, map: classicMap })).rejects.toThrow();
+  const changed = await updateLobby(store, 'host', joined.id, joined.version, crypto.randomUUID(), { settings: updatedSettings, map: classicMap });
+  expect((await getRoom(store, 'guest', joined.id)).settings.startingCash).toBe(2000);
+  const third = await joinRoom(store, 'third', joined.id, 'Third', created.inviteSecret);
+  await expect(updateLobby(store, 'host', joined.id, third.version, crypto.randomUUID(), { settings: { ...updatedSettings, maxPlayers: 2 }, map: classicMap })).rejects.toThrow('Remove players');
+  await startRoom(store, 'host', joined.id, crypto.randomUUID());
+  await expect(updateLobby(store, 'host', joined.id, changed.version + 2, crypto.randomUUID(), { settings: updatedSettings, map: classicMap })).rejects.toThrow('waiting room');
 });

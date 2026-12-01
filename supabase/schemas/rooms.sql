@@ -93,7 +93,11 @@ begin
   if current_room is null then return 'conflict'; end if;
   if exists (select 1 from public.riskit_requests req where req.room_id = p_room_id and req.request_id = p_request_id) then return 'duplicate'; end if;
   if current_version <> p_expected_version then return 'conflict'; end if;
-  if (p_room->>'id')::uuid is distinct from p_room_id or (p_room->>'version')::bigint is distinct from current_version + 1 or p_room->'hostId' is distinct from current_room->'hostId' or p_room->'inviteHash' is distinct from current_room->'inviteHash' or p_room->'settings' is distinct from current_room->'settings' or p_room->'map' is distinct from current_room->'map' then
+  if (p_room->>'id')::uuid is distinct from p_room_id or (p_room->>'version')::bigint is distinct from current_version + 1 or p_room->'hostId' is distinct from current_room->'hostId' or p_room->'inviteHash' is distinct from current_room->'inviteHash' then
+    raise exception 'Invalid room update';
+  end if;
+  if (p_room->'settings' is distinct from current_room->'settings' or p_room->'map' is distinct from current_room->'map') and
+     (current_room->>'status' <> 'lobby' or p_room->>'status' <> 'lobby' or p_room->'seats' is distinct from current_room->'seats' or p_room->'state' is distinct from current_room->'state') then
     raise exception 'Invalid room update';
   end if;
   insert into public.riskit_requests (room_id, request_id) values (p_room_id, p_request_id);

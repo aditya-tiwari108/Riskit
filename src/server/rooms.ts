@@ -67,6 +67,22 @@ export async function leaveLobby(store: RoomStore, userId: string, id: string) {
   return { left: true };
 }
 
+export async function updateLobby(store: RoomStore, userId: string, id: string, expectedVersion: number, requestId: string, input: { settings: unknown; map: unknown }) {
+  requestIdSchema.parse(requestId);
+  const { room } = requireMember(await store.load(id), userId);
+  if (room.hostId !== userId || room.status !== 'lobby') throw new Error('Only the host can change a waiting room.');
+  if (room.version !== expectedVersion) throw new Error('The room changed; refresh and try again.');
+  const settings = settingsSchema.parse(input.settings);
+  if (settings.maxPlayers < room.seats.length) throw new Error('Remove players before reducing the room size.');
+  if (!settings.allowBots && room.seats.some((seat) => seat.isBot)) throw new Error('Remove bots before turning off bots.');
+  const map = parseMap(input.map);
+  if (!map || validateMap(map).length) throw new Error('The selected map is not valid.');
+  const next = { ...room, settings, map, version: room.version + 1 };
+  const result = await store.compareAndSwap(id, room.version, next, requestId);
+  if (result !== 'saved') throw new Error('The room changed; refresh and try again.');
+  return safeRoom(next, userId);
+}
+
 export async function addBot(store: RoomStore, userId: string, id: string, name: unknown, requestId: string) {
   requestIdSchema.parse(requestId);
   const { room } = requireMember(await store.load(id), userId);

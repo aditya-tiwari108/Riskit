@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Copy, Plus, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Copy, Plus, RefreshCw, X } from 'lucide-react';
 import { invitation, roomRequest, supabase, type RoomView } from './client/online';
 import { TileIcon } from './TileIcon';
 import { FlagBackdrop, FlagBadge } from './FlagBadge';
 import { Board } from './Board';
+import { LobbySettings } from './LobbySettings';
 import type { BoardMap, Space } from './game/types';
 import { boardTextColor } from './board-color';
 import { newLogEntries, rollPath } from './game/visual-motion';
 
-type Props = { initialRoom: RoomView; inviteSecret: string | null; onExit: () => void };
+type Props = { initialRoom: RoomView; inviteSecret: string | null; savedMap: BoardMap; onEditMap: (room: RoomView) => void; onExit: () => void };
 const dollars = (value: number) => `$${value.toLocaleString()}`;
 const playerColors = ['#d1795c', '#5e8c75', '#6289aa', '#b689bd', '#ce9d47', '#688d91', '#b56577', '#78866a'];
 function position(index: number) {
@@ -18,7 +19,7 @@ function position(index: number) {
   return { gridColumn: 1, gridRow: 41 - index };
 }
 
-export function OnlineGame({ initialRoom, inviteSecret, onExit }: Props) {
+export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onExit }: Props) {
   const [room, setRoom] = useState(initialRoom);
   const [error, setError] = useState('');
   const [connectionError, setConnectionError] = useState(false);
@@ -29,6 +30,7 @@ export function OnlineGame({ initialRoom, inviteSecret, onExit }: Props) {
   const visualPositionsRef = useRef<Record<string, number>>({});
   const previousGame = useRef(initialRoom.state);
   const [selected, setSelected] = useState(0);
+  const [lobbySelected, setLobbySelected] = useState<number | null>(null);
   const [bid, setBid] = useState(10);
   const [tradeTarget, setTradeTarget] = useState('');
   const [giveCash, setGiveCash] = useState(0);
@@ -62,7 +64,7 @@ export function OnlineGame({ initialRoom, inviteSecret, onExit }: Props) {
       const next = await roomRequest<RoomView>({ ...body, roomId: room.id, requestId: crypto.randomUUID() });
       setRoom((current) => next.version >= current.version ? next : current);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not complete that action.'); await refresh(); }
-    finally { setBusy(false); if (isRoll) window.setTimeout(() => setRolling(false), 450); }
+    finally { setBusy(false); if (isRoll) window.setTimeout(() => setRolling(false), 180); }
   }
   const act = (command: Record<string, unknown>) => send({ type: 'act', version: room.version, command });
   const leave = async () => {
@@ -103,7 +105,7 @@ export function OnlineGame({ initialRoom, inviteSecret, onExit }: Props) {
     const isRoll = newLog.some((entry) => entry.includes(' rolled ') && !entry.includes('for the utility'));
     if (isRoll) {
       setRollingReplay(true);
-      window.setTimeout(() => setRollingReplay(false), 500);
+      window.setTimeout(() => setRollingReplay(false), 300);
     }
     if (!player || from === undefined || !isRoll || !path.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       visualPositionsRef.current = target; setVisualPositions(target); return;
@@ -126,7 +128,7 @@ export function OnlineGame({ initialRoom, inviteSecret, onExit }: Props) {
   }, [botPending, busy, room.version]);
 
   return <main className="online-page"><div className="online-top"><button className="back" onClick={onExit}><ArrowLeft size={16} /> Back home</button><div className="room-label">ROOM <strong>{room.id.slice(0, 8).toUpperCase()}</strong></div><button className="outline-button" onClick={() => void refresh()}><RefreshCw size={15} /> Refresh</button></div>{connectionError && <div className="online-error" role="status">Connection interrupted. Trying to reconnect…</div>}{error && <div className="online-error" role="alert">{error}</div>}
-    {room.status === 'lobby' && <div className="lobby-layout"><div className="lobby-board"><Board map={room.map}><div className="center-dice"><Die value={1} /><Die value={1} /></div>{host ? <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}>Start game</button> : <p>Waiting for the host</p>}<p>Joined room {room.id.slice(0, 8).toUpperCase()}</p></Board></div><div className="lobby-panels"><section className="panel lobby-main"><div className="eyebrow"><span className="eyebrow-line" /> THE TABLE IS OPEN</div><h1>Gather your people<span className="brand-dot">.</span></h1><p>Share the invitation, then start when everyone is ready.</p><div className="lobby-list">{room.seats.map((seat, index) => <div className="lobby-seat" key={seat.id}><span className={`player-token token-${index % 8}`}>{seat.name.slice(0, 1).toUpperCase()}</span><div><strong>{seat.name}</strong><small>{seat.id === room.hostSeatId ? 'Host' : seat.isBot ? 'Bot' : 'Player'}{seat.id === room.yourSeatId ? ' · You' : ''}</small></div>{host && seat.isBot && <button className="text-button remove-bot" disabled={busy} onClick={() => void send({ type: 'remove-bot', seatId: seat.id })}>Remove</button>}</div>)}{Array.from({ length: room.settings.maxPlayers - room.seats.length }, (_, index) => <div className="lobby-seat empty" key={index}><span className="empty-token">+</span><div><strong>Open seat</strong><small>Waiting for a player</small></div></div>)}</div><div className="lobby-actions"><button className="outline-button" disabled={busy} onClick={() => void leave()}>Leave room</button>{host && room.settings.allowBots && room.seats.length < room.settings.maxPlayers && <button className="outline-button" disabled={busy} onClick={() => void send({ type: 'add-bot', name: `Bot ${room.seats.filter((seat) => seat.isBot).length + 1}` })}><Plus size={16} /> Add bot</button>}{host && <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}>Start game</button>}</div>{!host && <p className="muted">The host will start the game.</p>}</section><aside className="panel lobby-side"><div className="section-number">INVITATION</div><h2>Bring your friends.</h2><p>Anyone with this link can request a seat while the room is open.</p>{inviteSecret ? <div className="invite-controls"><label htmlFor="invite-link" className="sr-only">Invitation link</label><input id="invite-link" readOnly value={invitation(room.id, inviteSecret)} onFocus={(event) => event.currentTarget.select()} /><button className="outline-button" onClick={() => { void navigator.clipboard.writeText(invitation(room.id, inviteSecret)).then(() => setCopied(true)).catch(() => setError('Select the invitation link to copy it.')); }}><Copy size={15} /> {copied ? 'Copied' : 'Copy'}</button></div> : <p className="muted">Ask the host for the invite link.</p>}<div className="divider" /><div className="section-number">THE BOARD</div><h2>{room.map.name}</h2><p>{room.map.description}</p></aside></div></div>}
+    {room.status === 'lobby' && <div className="lobby-layout"><div className="lobby-board"><Board map={room.map} selectLabel="Inspect" selected={lobbySelected ?? undefined} onSelect={setLobbySelected}><div className="center-dice"><Die value={1} /><Die value={1} /></div>{host ? <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}>Start game</button> : <p>Waiting for the host</p>}<p>Joined room {room.id.slice(0, 8).toUpperCase()}</p></Board>{lobbySelected !== null && <div className="lobby-deed panel property-card" style={{ "--deed-color": room.map.spaces[lobbySelected].type === "property" ? room.map.sets.find((set) => set.id === (room.map.spaces[lobbySelected] as Extract<Space, { type: "property" }>).setId)?.color : "#66738a" } as React.CSSProperties}><FlagBackdrop code={room.map.spaces[lobbySelected].flag} /><button className="deed-close" aria-label="Close property details" onClick={() => setLobbySelected(null)}><X size={16} /></button><div className="section-number">PROPERTY DETAILS</div><h2><FlagBadge code={room.map.spaces[lobbySelected].flag} />{room.map.spaces[lobbySelected].name}</h2>{'price' in room.map.spaces[lobbySelected] && <p>Price {dollars((room.map.spaces[lobbySelected] as Extract<Space, { price: number }>).price)}</p>}<SpaceDetails space={room.map.spaces[lobbySelected]} map={room.map} /></div>}</div><div className="lobby-panels"><section className="panel lobby-main"><div className="eyebrow"><span className="eyebrow-line" /> THE TABLE IS OPEN</div><h1>Gather your people<span className="brand-dot">.</span></h1><p>Share the invitation, then start when everyone is ready.</p><div className="lobby-list">{room.seats.map((seat, index) => <div className="lobby-seat" key={seat.id}><span className={`player-token token-${index % 8}`}>{seat.name.slice(0, 1).toUpperCase()}</span><div><strong>{seat.name}</strong><small>{seat.id === room.hostSeatId ? 'Host' : seat.isBot ? 'Bot' : 'Player'}{seat.id === room.yourSeatId ? ' · You' : ''}</small></div>{host && seat.isBot && <button className="text-button remove-bot" disabled={busy} onClick={() => void send({ type: 'remove-bot', seatId: seat.id })}>Remove</button>}</div>)}{Array.from({ length: room.settings.maxPlayers - room.seats.length }, (_, index) => <div className="lobby-seat empty" key={index}><span className="empty-token">+</span><div><strong>Open seat</strong><small>Waiting for a player</small></div></div>)}</div><div className="lobby-actions"><button className="outline-button" disabled={busy} onClick={() => void leave()}>Leave room</button>{host && room.settings.allowBots && room.seats.length < room.settings.maxPlayers && <button className="outline-button" disabled={busy} onClick={() => void send({ type: 'add-bot', name: `Bot ${room.seats.filter((seat) => seat.isBot).length + 1}` })}><Plus size={16} /> Add bot</button>}{host && <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}>Start game</button>}</div>{!host && <p className="muted">The host will start the game.</p>}</section><aside className="panel lobby-side"><div className="section-number">INVITATION</div><h2>Bring your friends.</h2><p>Anyone with this link can request a seat while the room is open.</p>{inviteSecret ? <div className="invite-controls"><label htmlFor="invite-link" className="sr-only">Invitation link</label><input id="invite-link" readOnly value={invitation(room.id, inviteSecret)} onFocus={(event) => event.currentTarget.select()} /><button className="outline-button" onClick={() => { void navigator.clipboard.writeText(invitation(room.id, inviteSecret)).then(() => setCopied(true)).catch(() => setError('Select the invitation link to copy it.')); }}><Copy size={15} /> {copied ? 'Copied' : 'Copy'}</button></div> : <p className="muted">Ask the host for the invite link.</p>}</aside><LobbySettings settings={room.settings} map={room.map} savedMap={savedMap} host={host} busy={busy} playerCount={room.seats.length} onChange={(settings, map) => void send({ type: "update-lobby", version: room.version, settings, map })} onEditMap={() => onEditMap(room)} /></div></div>}
     {game && <div className="game-layout"><div><div className="game-board" style={{ background: room.map.theme.board, "--board-text": boardTextColor(room.map.theme.board) } as React.CSSProperties}>{room.map.spaces.map((item, index) => {
       const set = item.type === 'property' ? room.map.sets.find((group) => group.id === item.setId) : undefined;
       const occupants = game.players.filter((player) => !player.bankrupt && (visualPositions[player.id] ?? player.position) === index);

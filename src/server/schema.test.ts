@@ -23,10 +23,14 @@ it('enforces room privacy and atomic join/version checks in PostgreSQL', async (
     expect(listing.rows[0].rooms).toEqual([]);
     await expect(db.query('select public.riskit_join_room($1::uuid,$2::uuid,$3,$4)', [roomId, guest, 'Guest', 'wrong'])).rejects.toThrow();
     const joined = await db.query<{ room: typeof room }>('select public.riskit_join_room($1::uuid,$2::uuid,$3,$4) as room', [roomId, guest, 'Guest', 'secret-hash']);
-    const next = { ...joined.rows[0].room, status: 'playing', version: 2 };
-    const save = await db.query<{ result: string }>('select public.riskit_save_room($1::uuid,$2,$3::jsonb,$4::uuid) as result', [roomId, 1, JSON.stringify(next), requestId]);
+    const lobbyUpdate = { ...joined.rows[0].room, settings: { privateRoom: false, maxPlayers: 3 }, version: 2 };
+    const lobbySave = await db.query<{ result: string }>('select public.riskit_save_room($1::uuid,$2,$3::jsonb,$4::uuid) as result', [roomId, 1, JSON.stringify(lobbyUpdate), '30000000-0000-4000-8000-000000000003']);
+    expect(lobbySave.rows[0].result).toBe('saved');
+    await expect(db.query('select public.riskit_save_room($1::uuid,$2,$3::jsonb,$4::uuid)', [roomId, 2, JSON.stringify({ ...lobbyUpdate, status: 'playing', settings: room.settings, version: 3 }), '30000000-0000-4000-8000-000000000004'])).rejects.toThrow('Invalid room update');
+    const next = { ...lobbyUpdate, status: 'playing', version: 3 };
+    const save = await db.query<{ result: string }>('select public.riskit_save_room($1::uuid,$2,$3::jsonb,$4::uuid) as result', [roomId, 2, JSON.stringify(next), requestId]);
     expect(save.rows[0].result).toBe('saved');
-    const duplicate = await db.query<{ result: string }>('select public.riskit_save_room($1::uuid,$2,$3::jsonb,$4::uuid) as result', [roomId, 1, JSON.stringify(next), requestId]);
+    const duplicate = await db.query<{ result: string }>('select public.riskit_save_room($1::uuid,$2,$3::jsonb,$4::uuid) as result', [roomId, 2, JSON.stringify(next), requestId]);
     expect(duplicate.rows[0].result).toBe('duplicate');
     const conflict = await db.query<{ result: string }>('select public.riskit_save_room($1::uuid,$2,$3::jsonb,$4::uuid) as result', [roomId, 1, JSON.stringify(next), '30000000-0000-4000-8000-000000000002']);
     expect(conflict.rows[0].result).toBe('conflict');
