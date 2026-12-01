@@ -5,6 +5,7 @@ import { TileIcon } from './TileIcon';
 import { FlagBackdrop, FlagBadge } from './FlagBadge';
 import { Board } from './Board';
 import { LobbySettings } from './LobbySettings';
+import { RoomChat } from './RoomChat';
 import type { BoardMap, Space } from './game/types';
 import { boardTextColor } from './board-color';
 import { cardPath, newLogEntries, rollPath } from './game/visual-motion';
@@ -56,6 +57,8 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const [showTrade, setShowTrade] = useState(false);
   const [copied, setCopied] = useState(false);
   const [soundOn, setSoundOn] = useState(() => { try { return localStorage.getItem('riskit-sound') !== 'off'; } catch { return true; } });
+  const previousChat = useRef(initialRoom.chat);
+  const previousStatus = useRef(initialRoom.status);
   const refresh = useCallback(async () => {
     try {
       const latest = await roomRequest<RoomView>({ type: 'get', roomId: initialRoom.id });
@@ -88,9 +91,18 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       if (preview) { setOptimistic({ version: room.version, game: preview }); playSound(command.mortgage ? 'mortgage' : 'unmortgage'); }
     }
     try {
-      const next = await roomRequest<RoomView>({ ...body, roomId: room.id, requestId: crypto.randomUUID() });
+      let next: RoomView;
+      try {
+        next = await roomRequest<RoomView>({ ...body, roomId: room.id, requestId: crypto.randomUUID() });
+      } catch (cause) {
+        if (body.type !== 'act' || !(cause instanceof Error) || !cause.message.includes('refresh')) throw cause;
+        const latest = await roomRequest<RoomView>({ type: 'get', roomId: room.id });
+        // A chat message can advance the room version without changing the game.
+        // Only retry automatically when the authoritative game is unchanged.
+        if (JSON.stringify(latest.state) !== JSON.stringify(room.state) || JSON.stringify(latest.settings) !== JSON.stringify(room.settings)) throw cause;
+        next = await roomRequest<RoomView>({ ...body, version: latest.version, roomId: room.id, requestId: crypto.randomUUID() });
+      }
       setRoom((current) => next.version >= current.version ? next : current);
-      if (command?.type === 'buy' || command?.type === 'building') playSound('money');
     } catch (cause) { setOptimistic(null); const message = cause instanceof Error ? cause.message : 'Could not complete that action.'; if (body.type !== 'continue-bots' || !message.includes('refresh')) setError(message); await refresh(); }
     finally {
       setOptimistic(null); requestInFlight.current = false; setBusy(false);
@@ -98,6 +110,13 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     }
   }
   const act = (command: Record<string, unknown>) => send({ type: 'act', version: room.version, command });
+  const sendMessage = async (text: string) => {
+    try {
+      const next = await roomRequest<RoomView>({ type: 'chat', roomId: room.id, requestId: crypto.randomUUID(), text });
+      setRoom((current) => next.version >= current.version ? next : current);
+      playSound('chatOut'); return true;
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not send your message.'); return false; }
+  };
   const leave = async () => {
     if (busy) return;
     setBusy(true); setError('');
@@ -126,6 +145,13 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const activeBot = game && (game.phase === 'debt' ? game.debt?.playerId : game.phase === 'auction' ? game.auction?.turn : game.phase === 'trade' ? game.trade?.to : current?.id);
   const botPending = game?.players.some((player) => player.id === activeBot && player.isBot);
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [room.status]);
+  useEffect(() => {
+    if (previousStatus.current === 'lobby' && room.status === 'playing') playSound('start');
+    previousStatus.current = room.status;
+    const known = new Set(previousChat.current.map((message) => message.id));
+    if (room.chat.some((message) => !known.has(message.id) && message.seatId !== room.yourSeatId)) playSound('chatIn');
+    previousChat.current = room.chat;
+  }, [room.status, room.chat, room.yourSeatId]);
   useEffect(() => { if (current) setSelected(current.position); }, [current?.id, current?.position]);
   useEffect(() => { if (game?.auction) setBid(game.auction.bid + 10); }, [game?.auction?.bid]);
   // Keep visual motion separate from server state and queue successive authoritative moves.
@@ -133,6 +159,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     if (motionTimer.current !== null) return;
     const job = motionQueue.current.shift();
     if (!job) { setMoving(false); return; }
+    playSound('move');
     setMoving(true);
     let step = 0;
     motionTimer.current = window.setInterval(() => {
@@ -156,7 +183,9 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     if (!game) { previousGame.current = null; visualPositionsRef.current = {}; setVisualPositions({}); return; }
     const old = previousGame.current;
     previousGame.current = game;
+    if (old && old.players[old.current]?.id !== room.yourSeatId && game.players[game.current]?.id === room.yourSeatId && game.phase === 'roll') playSound('turn');
     const newLog = old ? newLogEntries(old.log, game.log) : game.log;
+    if (newLog.some((entry) => entry.includes(' bought '))) playSound('money');
     const rollEntries = newLog.filter((entry) => / rolled \d+ and \d+/.test(entry));
     const lastRoll = rollEntries.at(-1)?.match(/ rolled (\d+) and (\d+)/);
     if (lastRoll) {
@@ -201,8 +230,8 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   }, [botPending, busy, moving, room.version]);
 
   return <main className="online-page"><div className="online-top"><button className="back" onClick={onExit}><ArrowLeft size={16} /> Back home</button><div className="room-label">ROOM <strong>{room.id.slice(0, 8).toUpperCase()}</strong></div><div className="room-tools"><button className="sound-toggle" aria-label={soundOn ? "Mute sound" : "Turn sound on"} title={soundOn ? "Mute sound" : "Turn sound on"} onClick={() => { const next = !soundOn; setSoundOn(next); try { localStorage.setItem("riskit-sound", next ? "on" : "off"); } catch { /* Keep the current setting for this session. */ } }}>{soundOn ? <Volume2 size={19} /> : <VolumeX size={19} />}</button><button className="outline-button" onClick={() => void refresh()}><RefreshCw size={15} /> Refresh</button></div></div>{connectionError && <div className="online-error" role="status">Connection interrupted. Trying to reconnect…</div>}{error && <div className="online-error" role="alert">{error}</div>}
-    {room.status === 'lobby' && <div className="lobby-layout"><div className="lobby-board"><Board map={room.map} selectLabel="Inspect" selected={lobbySelected ?? undefined} onSelect={setLobbySelected}><div className="center-dice"><Die value={1} /><Die value={1} /></div>{host ? <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}>Start game</button> : <p>Waiting for the host</p>}<p>Joined room {room.id.slice(0, 8).toUpperCase()}</p></Board>{lobbySelected !== null && <div className="lobby-deed panel property-card" style={{ "--deed-color": room.map.spaces[lobbySelected].type === "property" ? room.map.sets.find((set) => set.id === (room.map.spaces[lobbySelected] as Extract<Space, { type: "property" }>).setId)?.color : "#66738a" } as React.CSSProperties}><FlagBackdrop code={room.map.spaces[lobbySelected].flag} /><button className="deed-close" aria-label="Close property details" onClick={() => setLobbySelected(null)}><X size={16} /></button><div className="section-number">PROPERTY DETAILS</div><h2><FlagBadge code={room.map.spaces[lobbySelected].flag} />{room.map.spaces[lobbySelected].name}</h2>{'price' in room.map.spaces[lobbySelected] && <p>Price {dollars((room.map.spaces[lobbySelected] as Extract<Space, { price: number }>).price)}</p>}<SpaceDetails space={room.map.spaces[lobbySelected]} map={room.map} /></div>}<aside className="panel lobby-side"><h2>Invite players</h2>{inviteSecret ? <div className="invite-controls"><label htmlFor="invite-link" className="sr-only">Invitation link</label><input id="invite-link" readOnly value={invitation(room.id, inviteSecret)} onFocus={(event) => event.currentTarget.select()} /><button className="outline-button" onClick={() => { void navigator.clipboard.writeText(invitation(room.id, inviteSecret)).then(() => setCopied(true)).catch(() => setError('Select the invitation link to copy it.')); }}><Copy size={15} /> {copied ? 'Copied' : 'Copy'}</button></div> : <p className="muted">Ask the host for the invite link.</p>}</aside></div><div className="lobby-panels"><section className="panel lobby-main"><h1>Players</h1><div className="lobby-list">{room.seats.map((seat, index) => <div className="lobby-seat" key={seat.id}><span className={`player-token token-${index % 8}`}>{seat.name.slice(0, 1).toUpperCase()}</span><div><strong>{seat.name}</strong><small>{seat.id === room.hostSeatId ? 'Host' : seat.isBot ? 'Bot' : 'Player'}{seat.id === room.yourSeatId ? ' · You' : ''}</small></div>{host && seat.isBot && <button className="text-button remove-bot" disabled={busy} onClick={() => void send({ type: 'remove-bot', seatId: seat.id })}>Remove</button>}</div>)}{Array.from({ length: room.settings.maxPlayers - room.seats.length }, (_, index) => <div className="lobby-seat empty" key={index}><span className="empty-token">+</span><div><strong>Open seat</strong><small>Waiting for a player</small></div></div>)}</div><div className="lobby-actions"><button className="outline-button" disabled={busy} onClick={() => void leave()}>Leave room</button>{host && room.settings.allowBots && room.seats.length < room.settings.maxPlayers && <button className="outline-button" disabled={busy} onClick={() => void send({ type: 'add-bot', name: `Bot ${room.seats.filter((seat) => seat.isBot).length + 1}` })}><Plus size={16} /> Add bot</button>}{host && <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}>Start game</button>}</div>{!host && <p className="muted">The host will start the game.</p>}</section></div><LobbySettings settings={room.settings} map={room.map} savedMap={savedMap} host={host} busy={busy} playerCount={room.seats.length} onChange={(settings, map) => void send({ type: "update-lobby", version: room.version, settings, map })} onEditMap={() => onEditMap(room)} /></div>}
-    {game && <div className="game-layout"><div><div className="game-board" style={{ background: room.map.theme.board, "--board-text": boardTextColor(room.map.theme.board) } as React.CSSProperties}>{room.map.spaces.map((item, index) => {
+    {room.status === 'lobby' && <div className="lobby-layout"><RoomChat room={room} send={sendMessage} /><div className="lobby-board"><Board map={room.map} selectLabel="Inspect" selected={lobbySelected ?? undefined} onSelect={setLobbySelected}><div className="center-dice"><Die value={1} /><Die value={1} /></div>{host ? <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}>Start game</button> : <p>Waiting for the host</p>}<p>Joined room {room.id.slice(0, 8).toUpperCase()}</p></Board>{lobbySelected !== null && <div className="lobby-deed panel property-card" style={{ "--deed-color": room.map.spaces[lobbySelected].type === "property" ? room.map.sets.find((set) => set.id === (room.map.spaces[lobbySelected] as Extract<Space, { type: "property" }>).setId)?.color : "#66738a" } as React.CSSProperties}><FlagBackdrop code={room.map.spaces[lobbySelected].flag} /><button className="deed-close" aria-label="Close property details" onClick={() => setLobbySelected(null)}><X size={16} /></button><div className="section-number">PROPERTY DETAILS</div><h2><FlagBadge code={room.map.spaces[lobbySelected].flag} />{room.map.spaces[lobbySelected].name}</h2>{'price' in room.map.spaces[lobbySelected] && <p>Price {dollars((room.map.spaces[lobbySelected] as Extract<Space, { price: number }>).price)}</p>}<SpaceDetails space={room.map.spaces[lobbySelected]} map={room.map} /></div>}<aside className="panel lobby-side"><h2>Invite players</h2>{inviteSecret ? <div className="invite-controls"><label htmlFor="invite-link" className="sr-only">Invitation link</label><input id="invite-link" readOnly value={invitation(room.id, inviteSecret)} onFocus={(event) => event.currentTarget.select()} /><button className="outline-button" onClick={() => { void navigator.clipboard.writeText(invitation(room.id, inviteSecret)).then(() => setCopied(true)).catch(() => setError('Select the invitation link to copy it.')); }}><Copy size={15} /> {copied ? 'Copied' : 'Copy'}</button></div> : <p className="muted">Ask the host for the invite link.</p>}</aside></div><div className="lobby-panels"><section className="panel lobby-main"><h1>Players</h1><div className="lobby-list">{room.seats.map((seat, index) => <div className="lobby-seat" key={seat.id}><span className={`player-token token-${index % 8}`}>{seat.name.slice(0, 1).toUpperCase()}</span><div><strong>{seat.name}</strong><small>{seat.id === room.hostSeatId ? 'Host' : seat.isBot ? 'Bot' : 'Player'}{seat.id === room.yourSeatId ? ' · You' : ''}</small></div>{host && seat.isBot && <button className="text-button remove-bot" disabled={busy} onClick={() => void send({ type: 'remove-bot', seatId: seat.id })}>Remove</button>}</div>)}{Array.from({ length: room.settings.maxPlayers - room.seats.length }, (_, index) => <div className="lobby-seat empty" key={index}><span className="empty-token">+</span><div><strong>Open seat</strong><small>Waiting for a player</small></div></div>)}</div><div className="lobby-actions"><button className="outline-button" disabled={busy} onClick={() => void leave()}>Leave room</button>{host && room.settings.allowBots && room.seats.length < room.settings.maxPlayers && <button className="outline-button" disabled={busy} onClick={() => void send({ type: 'add-bot', name: `Bot ${room.seats.filter((seat) => seat.isBot).length + 1}` })}><Plus size={16} /> Add bot</button>}{host && <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}>Start game</button>}</div>{!host && <p className="muted">The host will start the game.</p>}</section></div><LobbySettings settings={room.settings} map={room.map} savedMap={savedMap} host={host} busy={busy} playerCount={room.seats.length} onChange={(settings, map) => void send({ type: "update-lobby", version: room.version, settings, map })} onEditMap={() => onEditMap(room)} /></div>}
+    {game && <div className="game-layout"><RoomChat room={room} send={sendMessage} /><div className="board-column"><div className="game-board" style={{ background: room.map.theme.board, "--board-text": boardTextColor(room.map.theme.board) } as React.CSSProperties}>{room.map.spaces.map((item, index) => {
       const set = item.type === 'property' ? room.map.sets.find((group) => group.id === item.setId) : undefined;
       const occupants = game.players.filter((player) => !player.bankrupt && (visualPositions[player.id] ?? player.position) === index);
       const ownerId = game.holdings[item.id]?.owner; const ownerIndex = game.players.findIndex((player) => player.id === ownerId);

@@ -41,3 +41,26 @@ body{background:var(--page);color:var(--ink)}
 .lobby-main h1{font-size:24px;margin:0}.lobby-list{margin:16px 0}.lobby-main{padding:22px}
 @media(max-width:650px){.home-lobby{min-height:calc(100vh - 66px);padding-top:35px}.home-die{width:100px;height:100px}.home-die .die-scene{--die-size:75px}.home-lobby>input{margin-top:35px}.home-art{bottom:-210px}.home-links .outline-button{padding:10px}.mini-token{width:clamp(18px,3.5cqw,28px);height:clamp(18px,3.5cqw,28px)}}
 @media(prefers-reduced-motion:reduce){.art-icon,.art-question{animation:none}}
+
+/* Keep the board in the center, with the conversation and deeds beside it. */
+.online-page{max-width:none;padding:10px 18px 44px}
+.online-top{margin-bottom:10px}
+.app-shell:has(.online-page) .topbar{height:52px}
+.game-layout,.lobby-layout{max-width:1600px;margin:0 auto;display:grid;grid-template-columns:minmax(185px,1fr) minmax(0,min(100%,calc(100vh - 105px))) minmax(230px,1fr);gap:16px;align-items:start}
+.game-board,.lobby-board .board{max-width:none;width:100%}
+.board-column,.lobby-board{min-width:0}
+.game-sidebar{min-width:0}
+.chat-panel{display:flex;flex-direction:column;min-width:0;height:min(620px,calc(100vh - 105px));padding:18px}
+.chat-panel h2{font-size:17px;line-height:1.2;margin:0 0 14px}
+.chat-messages{flex:1;min-height:120px;overflow:auto;overscroll-behavior:contain}
+.chat-messages>.muted{font-size:12px}
+.chat-message{margin:0 0 12px;overflow-wrap:anywhere;font-size:13px;line-height:1.35}
+.chat-message strong{color:#a8cbf0;font-size:12px}.chat-message.mine strong{color:#eecb98}
+.chat-message p{color:var(--ink);white-space:pre-wrap;margin-top:3px}
+.chat-compose{display:flex;align-items:center;gap:4px;margin-top:12px;border:1px solid var(--line);border-radius:8px;background:var(--raised)}
+.chat-compose input{min-width:0;flex:1;padding:10px;border:0;background:transparent;color:var(--ink);font-size:13px;outline:none}
+.chat-compose button{width:39px;height:39px;display:grid;place-items:center;border:0;background:transparent;color:var(--accent);border-radius:6px}
+.chat-compose button:disabled{opacity:.4}
+.lobby-board .lobby-side{max-width:none}
+@media(max-width:1050px){.game-layout,.lobby-layout{grid-template-columns:minmax(0,1fr) minmax(235px,300px)}.board-column,.lobby-board{grid-column:1;grid-row:1}.game-sidebar,.lobby-panels{grid-column:2;grid-row:1}.chat-panel{grid-column:1/-1;grid-row:2;height:320px}}
+@media(max-width:720px){.online-page{padding:10px 10px 35px}.game-layout,.lobby-layout{grid-template-columns:1fr}.board-column,.lobby-board,.game-sidebar,.lobby-panels,.chat-panel{grid-column:1;grid-row:auto}.board-column,.lobby-board{grid-row:1}.chat-panel{grid-row:3;height:300px}.game-sidebar,.lobby-panels{grid-row:2}}

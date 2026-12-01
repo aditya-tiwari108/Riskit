@@ -1,4 +1,4 @@
-const files = { dice: 'dice', mortgage: 'mortgage', unmortgage: 'unmortgage', money: 'purchase' } as const;
+const files = { dice: 'dice', mortgage: 'mortgage', unmortgage: 'unmortgage', money: 'purchase', move: 'move', chatIn: 'chat-in', chatOut: 'chat-out', turn: 'turn', start: 'start' } as const;
 type Sound = keyof typeof files;
 const cache = new Map<Sound, HTMLAudioElement>();
 

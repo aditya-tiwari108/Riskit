@@ -6,7 +6,8 @@ import { newGame, type GameState } from '../game/turns.ts';
 import { advanceBots, applyCommand, publicGameState } from './commands.ts';
 
 export type Seat = { id: string; userId: string | null; name: string; isBot: boolean };
-export type StoredRoom = { id: string; hostId: string; inviteHash: string; settings: GameSettings; map: BoardMap; status: 'lobby' | 'playing'; seats: Seat[]; state: GameState | null; version: number };
+export type ChatMessage = { id: string; seatId: string; name: string; text: string; createdAt: string };
+export type StoredRoom = { id: string; hostId: string; inviteHash: string; settings: GameSettings; map: BoardMap; status: 'lobby' | 'playing'; seats: Seat[]; state: GameState | null; version: number; chat?: ChatMessage[] };
 export type PublicRoom = { id: string; hostName: string; mapName: string; players: number; maxPlayers: number };
 
 /** Each mutation must be transactional. compareAndSwap must atomically record requestId. */
@@ -34,7 +35,7 @@ function requireMember(room: StoredRoom | null, userId: string): { room: StoredR
   return { room, seat };
 }
 function safeRoom(room: StoredRoom, userId: string) {
-  return { id: room.id, yourSeatId: room.seats.find((seat) => seat.userId === userId)?.id, hostSeatId: room.seats.find((seat) => seat.userId === room.hostId)?.id, settings: room.settings, map: room.map, status: room.status, seats: room.seats.map(({ id, name, isBot }) => ({ id, name, isBot })), state: room.state ? publicGameState(room.state) : null, version: room.version };
+  return { id: room.id, yourSeatId: room.seats.find((seat) => seat.userId === userId)?.id, hostSeatId: room.seats.find((seat) => seat.userId === room.hostId)?.id, settings: room.settings, map: room.map, status: room.status, seats: room.seats.map(({ id, name, isBot }) => ({ id, name, isBot })), state: room.state ? publicGameState(room.state) : null, version: room.version, chat: room.chat ?? [] };
 }
 
 export async function createRoom(store: RoomStore, userId: string, input: { name: unknown; map: unknown; settings: unknown }) {
@@ -59,6 +60,21 @@ export async function getRoom(store: RoomStore, userId: string, id: string) {
   return safeRoom(requireMember(await store.load(id), userId).room, userId);
 }
 export async function listPublicRooms(store: RoomStore) { return store.listPublic(); }
+
+export async function sendChat(store: RoomStore, userId: string, id: string, requestId: string, text: unknown) {
+  requestIdSchema.parse(requestId);
+  const messageText = z.string().trim().min(1).max(300).parse(text);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { room, seat } = requireMember(await store.load(id), userId);
+    if (room.chat?.some((message) => message.id === requestId)) return safeRoom(room, userId);
+    const message: ChatMessage = { id: requestId, seatId: seat.id, name: seat.name, text: messageText, createdAt: new Date().toISOString() };
+    const next = { ...room, chat: [...(room.chat ?? []), message].slice(-100), version: room.version + 1 };
+    const result = await store.compareAndSwap(id, room.version, next, requestId);
+    if (result === 'saved') return safeRoom(next, userId);
+    if (result === 'duplicate') return safeRoom(requireMember(await store.load(id), userId).room, userId);
+  }
+  throw new Error('The room changed. Please try sending again.');
+}
 
 export async function leaveLobby(store: RoomStore, userId: string, id: string) {
   const { room } = requireMember(await store.load(id), userId);

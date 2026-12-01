@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { classicMap } from '../game/classic-map';
 import { defaultSettings } from '../game/types';
-import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, startRoom, updateLobby, type RoomStore, type StoredRoom } from './rooms';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, sendChat, startRoom, updateLobby, type RoomStore, type StoredRoom } from './rooms';
 
 class MemoryStore implements RoomStore {
   room: StoredRoom | null = null;
@@ -25,6 +25,33 @@ class MemoryStore implements RoomStore {
     this.requests.add(requestId); this.room = structuredClone(next); return 'saved' as const;
   }
 }
+
+it('syncs chat for room members and rejects outsiders, empty messages and duplicates', async () => {
+  const store = new MemoryStore();
+  const created = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: defaultSettings });
+  await joinRoom(store, 'guest', created.room.id, 'Guest', created.inviteSecret);
+  const id = crypto.randomUUID();
+  const sent = await sendChat(store, 'host', created.room.id, id, '  Hello!  ');
+  expect(sent.chat[0]).toMatchObject({ id, name: 'Host', text: 'Hello!' });
+  expect((await getRoom(store, 'guest', created.room.id)).chat).toEqual(sent.chat);
+  expect((await sendChat(store, 'host', created.room.id, id, 'Hello!')).chat).toHaveLength(1);
+  await expect(sendChat(store, 'stranger', created.room.id, crypto.randomUUID(), 'Hello')).rejects.toThrow();
+  await expect(sendChat(store, 'host', created.room.id, crypto.randomUUID(), '   ')).rejects.toThrow();
+});
+
+it('retries a chat message if another room update wins the race', async () => {
+  const store = new MemoryStore();
+  const created = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: defaultSettings });
+  const save = store.compareAndSwap.bind(store);
+  let raced = false;
+  store.compareAndSwap = async (id, version, next, requestId) => {
+    if (!raced && store.room) { raced = true; store.room.version++; }
+    return save(id, version, next, requestId);
+  };
+  const result = await sendChat(store, 'host', created.room.id, crypto.randomUUID(), 'Ready?');
+  expect(result.version).toBe(2);
+  expect(result.chat[0].text).toBe('Ready?');
+});
 
 it('keeps private rooms and hidden card order away from outsiders, and rejects stale commands', async () => {
   const store = new MemoryStore();
