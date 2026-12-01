@@ -6,11 +6,14 @@ export function stepBot(state: GameState, botId: string, randomInt: (max: number
   if (!player || player.bankrupt || !player.isBot) return null;
   if (state.phase === 'trade' && state.trade?.to === botId) {
     const offer = state.trade;
-    const askingValue = offer.receiveProperties.reduce((total, id) => {
+    const valueOf = (ids: string[]) => ids.reduce((total, id) => {
       const space = state.map.spaces.find((item) => item.id === id);
-      return total + (space && 'price' in space ? space.price : 0);
+      const price = space && 'price' in space ? space.price : 0;
+      return total + (state.holdings[id]?.mortgaged ? price / 2 : price);
     }, 0);
-    const accept = !offer.giveProperties.length && !offer.giveCards.length && !offer.receiveCards.length && offer.receiveCash === 0 && offer.giveCash >= askingValue * 1.5;
+    const offered = offer.giveCash + valueOf(offer.giveProperties) + offer.giveCards.length * 50;
+    const requested = offer.receiveCash + valueOf(offer.receiveProperties) + offer.receiveCards.length * 50;
+    const accept = offered > 0 && offered >= requested * 1.25;
     return respondToTrade(state, botId, accept);
   }
   if (state.phase === 'auction' && state.auction?.turn === botId) {

@@ -1,9 +1,23 @@
 import { expect, it } from 'vitest';
 import { classicMap } from './classic-map';
 import { defaultSettings } from './types';
-import { newGame } from './turns';
+import { newGame, proposeTrade } from './turns';
 import { stepBot } from './bot';
 import { advanceBots } from '../server/commands';
+
+it('makes bot trade outcomes visible and exchanges a fair offer', () => {
+  const game = newGame(classicMap, { ...defaultSettings, randomizeOrder: false, allowBots: true }, [{ id: 'human', name: 'Human' }, { id: 'bot', name: 'Bot', isBot: true }]);
+  game.holdings.orchard.owner = 'bot';
+  const base = { to: 'bot', giveCash: 1, receiveCash: 0, giveProperties: [], receiveProperties: ['orchard'], giveCards: [], receiveCards: [] };
+  const refused = advanceBots(proposeTrade(game, 'human', base));
+  expect(refused.phase).toBe('roll');
+  expect(refused.holdings.orchard.owner).toBe('bot');
+  expect(refused.log.at(-1)).toContain('declined');
+  const accepted = advanceBots(proposeTrade(game, 'human', { ...base, giveCash: 200 }));
+  expect(accepted.holdings.orchard.owner).toBe('human');
+  expect(accepted.players.find((player) => player.id === 'bot')?.cash).toBe(1700);
+  expect(accepted.log.at(-1)).toContain('completed a trade');
+});
 
 it('lets a bot roll, buy a property, and yield its turn', () => {
   let state = newGame(classicMap, { ...defaultSettings, randomizeOrder: false, allowBots: true }, [{ id: 'bot', name: 'Bot', isBot: true }, { id: 'human', name: 'Human' }]);

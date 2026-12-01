@@ -370,7 +370,12 @@ export function proposeTrade(state: GameState, actor: string, proposal: Omit<Tra
 export function respondToTrade(state: GameState, actor: string, accept: boolean): GameState {
   if (state.phase !== 'trade' || !state.trade || (actor !== state.trade.to && !(actor === state.trade.from && !accept))) throw new Error('You cannot respond to this trade.');
   const next = cloneState(state); const offer = next.trade!; next.trade = null; next.phase = offer.resume;
-  if (!accept) return next;
+  if (!accept) {
+    const from = next.players.find((player) => player.id === offer.from)!;
+    const to = next.players.find((player) => player.id === offer.to)!;
+    next.log.push(actor === offer.from ? `${from.name} cancelled the trade with ${to.name}.` : `${to.name} declined ${from.name}'s trade.`);
+    return next;
+  }
   validateTrade(next, offer);
   const from = next.players.find((player) => player.id === offer.from)!;
   const to = next.players.find((player) => player.id === offer.to)!;
