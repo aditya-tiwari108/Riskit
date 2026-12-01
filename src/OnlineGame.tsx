@@ -300,7 +300,7 @@ function TradeDialog(props: TradeDialogProps) {
   const target = props.room.state?.players.find((player) => player.id === props.target);
   useEffect(() => { dialog.current?.showModal(); }, []);
   const cash = (label: string, amount: number, max: number, set: (value: number) => void) => <div className="trade-cash"><label>{label}<input type="range" min="0" max={max} value={Math.min(amount, max)} onChange={(event) => set(Number(event.target.value))} /></label><div className="trade-cash-value"><span>$</span><input aria-label={`${label} amount`} type="number" min="0" max={max} value={amount} onChange={(event) => set(Math.max(0, Math.min(max, Number(event.target.value))))} /></div><small>Available {dollars(max)}</small></div>;
-  return <dialog ref={dialog} className="trade-dialog" aria-labelledby="trade-title" onClose={props.onClose}>
+  return <dialog ref={dialog} className={`trade-dialog ${target ? '' : 'is-picking'}`} aria-labelledby="trade-title" onClose={props.onClose}>
     <header><h2 id="trade-title">Create a trade</h2><button className="trade-close" aria-label="Close trade" onClick={() => dialog.current?.close()}><X size={19} /></button></header>
     {!target ? <div className="trade-picker"><p>Select a player to trade with:</p>{props.room.state?.players.filter((player) => player.id !== props.me.id && !player.bankrupt).map((player) => <button key={player.id} className="trade-player" onClick={() => props.setTarget(player.id)}><span className={`player-token token-${props.room.state!.players.findIndex((p) => p.id === player.id) % 8}`}>{player.name.slice(0, 1).toUpperCase()}</span>{player.name}</button>)}</div> : <div className="trade-form trade-dialog-form">
       <div className="trade-columns"><section><h3>{props.me.name} <small>· You</small></h3>{cash('You offer', props.giveCash, props.me.cash, props.setGiveCash)}<PropertyChecks title="Your properties" ids={props.giveProperties} setIds={props.setGiveProperties} owner={props.me.id} room={props.room} /><CardChecks title="Your jail cards" cards={props.giveCards} setCards={props.setGiveCards} owner={props.me.id} room={props.room} /></section><section><h3>{target.name}</h3>{cash('You request', props.receiveCash, target.cash, props.setReceiveCash)}<PropertyChecks title={`${target.name}'s properties`} ids={props.receiveProperties} setIds={props.setReceiveProperties} owner={target.id} room={props.room} /><CardChecks title={`${target.name}'s jail cards`} cards={props.receiveCards} setCards={props.setReceiveCards} owner={target.id} room={props.room} /></section></div>
@@ -333,13 +333,15 @@ function TradeSummary({ room }: { room: RoomView }) {
 
 function PropertyChecks({ title, ids, setIds, owner, room }: { title: string; ids: string[]; setIds: (ids: string[]) => void; owner: string; room: RoomView }) {
   const spaces = room.map.spaces.filter((space) => room.state?.holdings[space.id]?.owner === owner);
-  return <fieldset><legend>{title}</legend>{spaces.length ? spaces.map((space) => <label className="checkbox-label" key={space.id}><input type="checkbox" checked={ids.includes(space.id)} onChange={(event) => setIds(event.target.checked ? [...ids, space.id] : ids.filter((id) => id !== space.id))} /> {space.name}</label>) : <small>None</small>}</fieldset>;
+  if (!spaces.length) return null;
+  return <fieldset className="trade-items"><legend>{title}</legend>{spaces.map((space) => <button type="button" key={space.id} className="trade-item" aria-pressed={ids.includes(space.id)} onClick={() => setIds(ids.includes(space.id) ? ids.filter((id) => id !== space.id) : [...ids, space.id])}><FlagBadge code={space.flag} /><span>{space.name}{room.state?.holdings[space.id]?.mortgaged && <small> · Mortgaged</small>}</span>{'price' in space && <b>{dollars(space.price)}</b>}</button>)}</fieldset>;
 }
 
 function CardChecks({ title, cards, setCards, owner, room }: { title: string; cards: Array<{ deckId: string; cardId: string }>; setCards: (cards: Array<{ deckId: string; cardId: string }>) => void; owner: string; room: RoomView }) {
   const held = room.state?.players.find((player) => player.id === owner)?.jailCards ?? [];
-  return <fieldset><legend>{title}</legend>{held.length ? held.map((card) => {
+  if (!held.length) return null;
+  return <fieldset><legend>{title}</legend>{held.map((card) => {
     const checked = cards.some((item) => item.deckId === card.deckId && item.cardId === card.cardId);
     return <label className="checkbox-label" key={`${card.deckId}:${card.cardId}`}><input type="checkbox" checked={checked} onChange={(event) => setCards(event.target.checked ? [...cards, card] : cards.filter((item) => item.deckId !== card.deckId || item.cardId !== card.cardId))} /> Jail card · {room.map.decks.find((deck) => deck.id === card.deckId)?.name}</label>;
-  }) : <small>None</small>}</fieldset>;
+  })}</fieldset>;
 }
