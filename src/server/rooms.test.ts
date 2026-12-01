@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { classicMap } from '../game/classic-map';
 import { defaultSettings } from '../game/types';
-import { actInRoom, createRoom, getRoom, joinRoom, startRoom, updateLobby, type RoomStore, type StoredRoom } from './rooms';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, startRoom, updateLobby, type RoomStore, type StoredRoom } from './rooms';
 
 class MemoryStore implements RoomStore {
   room: StoredRoom | null = null;
@@ -55,4 +55,30 @@ it('syncs host lobby settings while rejecting stale, non-host and invalid change
   await expect(updateLobby(store, 'host', joined.id, third.version, crypto.randomUUID(), { settings: { ...updatedSettings, maxPlayers: 2 }, map: classicMap })).rejects.toThrow('Remove players');
   await startRoom(store, 'host', joined.id, crypto.randomUUID());
   await expect(updateLobby(store, 'host', joined.id, changed.version + 2, crypto.randomUUID(), { settings: updatedSettings, map: classicMap })).rejects.toThrow('waiting room');
+});
+
+it('publishes bot actions separately until a human can take their turn', async () => {
+  const store = new MemoryStore();
+  const created = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: { ...defaultSettings, allowBots: true, randomizeOrder: false } });
+  await addBot(store, 'host', created.room.id, 'Bot', crypto.randomUUID());
+  await startRoom(store, 'host', created.room.id, crypto.randomUUID());
+  if (!store.room?.state) throw new Error('Game did not start');
+  store.room.state.current = 1;
+  store.room.state.phase = 'roll';
+  let version = store.room.version;
+  const first = await continueBots(store, 'host', created.room.id, version, crypto.randomUUID());
+  expect(first.state?.log.some((entry) => entry.startsWith('Bot rolled '))).toBe(true);
+  expect(first.state?.players[1].position).not.toBe(0);
+  expect(first.version).toBe(version + 1);
+  version = first.version;
+  for (let step = 0; step < 30; step++) {
+    const current = await getRoom(store, 'host', created.room.id);
+    if (!current.state) throw new Error('Game disappeared');
+    if (!current.state.players[current.state.current].isBot && current.state.phase === 'roll') break;
+    const next = await continueBots(store, 'host', created.room.id, version, crypto.randomUUID());
+    expect(next.version).toBe(version + 1);
+    version = next.version;
+  }
+  const result = await getRoom(store, 'host', created.room.id);
+  expect(result.state?.players[result.state.current].name).toBe('Host');
 });

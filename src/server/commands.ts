@@ -39,7 +39,7 @@ export function applyCommand(state: GameState, actor: string, input: unknown, ra
   }
 }
 
-export function advanceBots(state: GameState, randomInt: (max: number) => number = secureRandomInt, limit = 100): GameState {
+export function advanceBots(state: GameState, randomInt: (max: number) => number = secureRandomInt, limit = 1): GameState {
   let next = state;
   for (let count = 0; count < limit; count++) {
     if (next.phase === 'finished') return next;
@@ -49,7 +49,7 @@ export function advanceBots(state: GameState, randomInt: (max: number) => number
     if (!advanced) throw new Error('Bot could not act.');
     next = advanced;
   }
-  // More bot actions can be processed on the next request, without overrunning a serverless invocation.
+  // Publish each bot decision so clients can show its roll, movement and card draw.
   return next;
 }
 

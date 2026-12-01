@@ -130,3 +130,35 @@ body{background:var(--page)}
 @keyframes die-tumble{to{transform:rotateX(340deg) rotateY(330deg)}}
 @media(max-width:900px){.lobby-layout{grid-template-columns:1fr}.lobby-panels{grid-template-columns:repeat(2,minmax(0,1fr))}.lobby-settings{grid-column:1/-1}}
 @media(max-width:600px){.lobby-panels{grid-template-columns:1fr}.lobby-settings{grid-column:auto}.lobby-deed{left:8%;width:min(260px,65%)}}
+
+/* Wada's slate, ivory, raw sienna and olive, adapted to a dark tabletop. */
+:root{--page:#172326;--surface:#243438;--raised:#314448;--line:#536865;--ink:#f5f1e4;--muted:#c2ccc1;--subtle:#a8b9b0;--accent:#ebd3a2;--accent-ink:#272820;--mint:#d9bf87}
+body{background:var(--page)}
+.primary:hover:not(:disabled){background:color-mix(in oklab,var(--accent) 82%,white)}
+.outline-button{background:var(--raised);border-color:#708781;color:var(--ink)}
+.outline-button:hover:not(:disabled){background:#405752}
+.text-button,.back{color:#eddbb5}
+.switch{background:#596b67}.switch.on{background:#b8904f}
+.form-row select,.editor-panel input,.editor-panel select,.card-editor select,.card-editor input,.set-row input,.join-box input,.nickname-input,.public-rooms>input,.action-panel input,.trade-form input,.trade-form select,.space-select select{background:var(--raised);border-color:#708781;color:var(--ink)}
+.game-tile,.tile{background:linear-gradient(145deg,color-mix(in oklab,var(--tile-accent) 28%,#314445),color-mix(in oklab,var(--tile-accent) 13%,#233436));box-shadow:inset 0 0 15px #ffffff08}
+.game-tile.corner,.tile.corner{background:linear-gradient(145deg,#344a47,#263a38)}
+.tile.custom-tile-color,.game-tile.custom-tile-color{background:linear-gradient(145deg,color-mix(in oklab,var(--tile-accent) 48%,#314445),color-mix(in oklab,var(--tile-accent) 30%,#233436))}
+.tile-card:has(.treasure-symbol){background:linear-gradient(140deg,#3c443a,#283a37)}
+.tile-color{display:none}
+.edge-left .tile-price{margin-right:auto}.edge-left .tile-name{margin-left:auto}
+.edge-right .tile-name{margin-right:auto}.edge-right .tile-price{margin-left:auto}
+.lobby-layout{grid-template-columns:minmax(0,1fr) clamp(270px,29vw,360px)}
+.lobby-panels{grid-template-columns:1fr}
+.lobby-board .lobby-side{max-width:min(100%, max(360px, calc(100vh - 180px)));margin:14px auto 0}
+.lobby-board .lobby-side h2{font-size:18px}
+.lobby-settings{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:36px}
+.lobby-settings-heading,.lobby-rules-title{grid-column:1/-1}
+.lobby-setting{justify-content:initial;gap:12px}
+.setting-icon{color:#e1c18a;flex:none}
+.lobby-setting .setting-copy{flex:1;min-width:0}
+.lobby-setting .switch,.lobby-setting select,.lobby-map>div:last-child{margin-left:auto}
+.management-hint{flex-basis:100%;font-size:11px;line-height:1.4;color:var(--muted)}
+.drawn-card{width:min(240px,90%);margin:10px auto;padding:12px 14px;border:1px solid #f2d4a354;border-radius:12px;background:#334642;color:#f6f2e8;box-shadow:0 8px 18px #0005;text-align:center}
+.drawn-card span,.drawn-card strong{display:block}.drawn-card span{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#ead0a1;margin-bottom:6px}.drawn-card strong{font-size:clamp(10px,1.3cqw,14px);line-height:1.35}
+@media(max-width:760px){.lobby-layout{grid-template-columns:1fr}.lobby-panels{grid-template-columns:1fr}}
+@media(max-width:600px){.lobby-panels,.lobby-settings{grid-template-columns:1fr}.lobby-settings-heading,.lobby-rules-title{grid-column:auto}.lobby-setting{gap:10px}}

@@ -1,14 +1,14 @@
-import { ArrowUpRight, CircleHelp, Gift, Landmark, Palmtree, Plane, Zap, LockKeyhole, ArrowRightToLine, Droplets } from 'lucide-react';
+import { FlagTriangleRight, Gift, Landmark, Palmtree, Plane, Zap, LockKeyhole, Siren, Droplets } from 'lucide-react';
 import type { Space } from './game/types';
 
 /** Distinct, readable symbols for special spaces, independent of map names. */
 export function TileIcon({ space }: { space: Space }) {
   const props = { size: 20, strokeWidth: 2.3, 'aria-hidden': true as const };
   switch (space.type) {
-    case 'start': return <ArrowUpRight {...props} />;
+    case 'start': return <FlagTriangleRight {...props} />;
     case 'jail': return <LockKeyhole {...props} />;
     case 'parking': return <Palmtree {...props} />;
-    case 'go-to-jail': return <ArrowRightToLine {...props} />;
+    case 'go-to-jail': return <Siren {...props} />;
     case 'station': return <Plane {...props} />;
     case 'utility': return /water/i.test(space.id + space.name) ? <Droplets {...props} /> : <Zap {...props} />;
     case 'tax': return <Landmark {...props} />;

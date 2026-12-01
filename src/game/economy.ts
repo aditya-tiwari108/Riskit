@@ -45,6 +45,12 @@ export function buildingChangeError(map: BoardMap, settings: GameSettings, holdi
     if (delta === 1 && holding.buildings !== Math.min(...levels)) return 'Build evenly across the set.';
     if (delta === -1 && holding.buildings !== Math.max(...levels)) return 'Sell evenly across the set.';
   }
+  const levels = Object.values(holdings).map((item) => item.buildings);
+  const housesInUse = levels.reduce((sum, level) => sum + (level < 5 ? level : 0), 0);
+  const hotelsInUse = levels.filter((level) => level === 5).length;
+  if (delta === 1 && holding.buildings < 4 && housesInUse >= 32) return 'The bank has no houses available.';
+  if (delta === 1 && holding.buildings === 4 && hotelsInUse >= 12) return 'The bank has no hotels available.';
+  if (delta === -1 && holding.buildings === 5 && housesInUse > 28) return 'The bank needs four available houses to sell this hotel.';
   return null;
 }
 

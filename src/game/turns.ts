@@ -399,13 +399,6 @@ export function changeBuilding(state: GameState, actor: string, spaceId: string,
   if (!player || player.bankrupt) throw new Error('Player not found.');
   const error = buildingChangeError(state.map, state.settings, state.holdings, actor, spaceId, delta, player.cash);
   if (error) throw new Error(error);
-  const levels = Object.values(state.holdings).map((holding) => holding.buildings);
-  const housesInUse = levels.reduce((sum, level) => sum + (level < 5 ? level : 0), 0);
-  const hotelsInUse = levels.filter((level) => level === 5).length;
-  const level = state.holdings[spaceId].buildings;
-  if (delta === 1 && level < 4 && housesInUse >= 32) throw new Error('The bank has no houses available.');
-  if (delta === 1 && level === 4 && hotelsInUse >= 12) throw new Error('The bank has no hotels available.');
-  if (delta === -1 && level === 5 && housesInUse > 28) throw new Error('The bank needs four available houses to sell this hotel.');
   const next = cloneState(state); const space = next.map.spaces.find((item) => item.id === spaceId);
   if (!space || space.type !== 'property') throw new Error('Property not found.');
   const cost = next.map.sets.find((set) => set.id === space.setId)!.houseCost;

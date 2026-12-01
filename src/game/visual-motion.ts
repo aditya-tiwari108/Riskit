@@ -12,3 +12,12 @@ export function rollPath(from: number, to: number, dice: [number, number], board
   if ((from + steps) % boardSize !== to) return [];
   return Array.from({ length: steps }, (_, index) => (from + index + 1) % boardSize);
 }
+
+/** Follow a card's direction only when its effect agrees with the authoritative destination. */
+export function cardPath(from: number, to: number, boardSize: number, effect: { type: string; spaces?: number }): number[] {
+  if (!['move-to', 'move-by', 'move-nearest'].includes(effect.type)) return [];
+  const direction = effect.type === 'move-by' && (effect.spaces ?? 0) < 0 ? -1 : 1;
+  const steps = direction === 1 ? (to - from + boardSize) % boardSize : (from - to + boardSize) % boardSize;
+  if (effect.type === 'move-by' && Math.abs(effect.spaces ?? 0) !== steps) return [];
+  return Array.from({ length: steps }, (_, index) => (from + direction * (index + 1) + boardSize) % boardSize);
+}

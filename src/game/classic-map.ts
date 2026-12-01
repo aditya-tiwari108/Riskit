@@ -3,14 +3,14 @@ import type { BoardMap, Space } from './types';
 const setFlags: Record<string, string> = { umber: 'BR', sky: 'IL', rose: 'IT', orange: 'DE', red: 'CN', yellow: 'FR', green: 'GB', blue: 'US' };
 const property = (id: string, name: string, setId: string, price: number, rent: [number, number, number, number, number, number]): Space => ({ id, type: 'property', name, setId, price, rent, flag: setFlags[setId] });
 const station = (id: string, name: string): Space => ({ id, type: 'station', name, price: 200 });
-const card = (id: string, deckId: string): Space => ({ id, type: 'card', name: deckId === 'chance' ? 'Opportunity' : 'Community', deckId });
+const card = (id: string, deckId: string): Space => ({ id, type: 'card', name: deckId === 'chance' ? 'Surprise' : 'Treasure', deckId });
 
 /** A world tour with classic property economics. */
 export const classicMap: BoardMap = {
   version: 1,
   name: 'The Grand Tour',
   description: 'Travel the world and build your property empire.',
-  theme: { board: '#0c0c0c', accent: '#bea98e' },
+  theme: { board: '#172326', accent: '#ebd3a2' },
   startCash: 1500,
   salary: 200,
   sets: [
@@ -66,7 +66,7 @@ export const classicMap: BoardMap = {
     property('grand', 'New York', 'blue', 400, [50, 200, 600, 1400, 1700, 2000]),
   ],
   decks: [
-    { id: 'chance', name: 'Opportunity', cards: [
+    { id: 'chance', name: 'Surprise', cards: [
       { id: 'advance', text: 'Advance to Start.', effect: { type: 'move-to', spaceId: 'start', collectStart: true } },
       { id: 'dividend', text: 'Your investment pays a dividend. Collect $50.', effect: { type: 'collect', amount: 50 } },
       { id: 'back', text: 'Take a detour. Move back three spaces.', effect: { type: 'move-by', spaces: -3 } },
@@ -84,7 +84,7 @@ export const classicMap: BoardMap = {
       { id: 'celebration', text: 'Host a celebration. Pay each player $50.', effect: { type: 'pay-each', amount: 50 } },
       { id: 'investment', text: 'An investment matures. Collect $150.', effect: { type: 'collect', amount: 150 } },
     ] },
-    { id: 'community', name: 'Community', cards: [
+    { id: 'community', name: 'Treasure', cards: [
       { id: 'refund', text: 'A bank error in your favor. Collect $200.', effect: { type: 'collect', amount: 200 } },
       { id: 'doctor', text: 'Pay a $50 bill.', effect: { type: 'pay', amount: 50 } },
       { id: 'birthday', text: 'It is your birthday. Collect $10 from every player.', effect: { type: 'collect-from-each', amount: 10 } },
@@ -145,12 +145,35 @@ const legacySets: Record<string, string> = {
   'Grand Avenue': 'United States',
 };
 export function upgradeLegacyMap(map: BoardMap): BoardMap {
+  // Refresh the old bundled world map only when it is completely unmodified.
+  // Custom maps, including intentionally removed flags, are kept as they are.
+  const previousWorld = structuredClone(classicMap);
+  previousWorld.theme = { board: '#0c0c0c', accent: '#bea98e' };
+  previousWorld.spaces = previousWorld.spaces.map((space) => space.type === 'card'
+    ? { ...space, name: space.deckId === 'chance' ? 'Opportunity' : 'Community' }
+    : space);
+  previousWorld.decks = previousWorld.decks.map((deck) => ({ ...deck, name: deck.id === 'chance' ? 'Opportunity' : 'Community' }));
+  const canonical = (value: unknown) => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
+    ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
+  if (canonical(map) === canonical(previousWorld)) return structuredClone(classicMap);
+  for (const theme of [{ board: '#c5ded1', accent: '#172c2d' }, { board: '#141321', accent: '#a89aff' }]) {
+    const earlyWorld = structuredClone(previousWorld);
+    earlyWorld.theme = theme;
+    earlyWorld.spaces = earlyWorld.spaces.map((space) => {
+      if (space.type !== 'property') return space;
+      const { flag: _oldFlag, ...withoutFlag } = space;
+      return withoutFlag;
+    });
+    earlyWorld.decks = earlyWorld.decks.map((deck) => ({ ...deck, cards: deck.cards.slice(0, 6) }));
+    if (canonical(map) === canonical(earlyWorld)) return structuredClone(classicMap);
+  }
   const legacyNames = Object.keys(legacyPlaces);
   if (map.name !== 'The Grand Tour' || !legacyNames.every((name) => map.spaces.some((space) => space.name === name))) return map;
-  return { ...map,
+  const converted: BoardMap = { ...map,
     description: map.description === 'A classic journey around a colorful city.' ? classicMap.description : map.description,
     spaces: map.spaces.map((space) => ({ ...space, name: legacyPlaces[space.name] ?? space.name })),
     sets: map.sets.map((set) => ({ ...set, name: legacySets[set.name] ?? set.name })),
     decks: map.decks.map((deck) => ({ ...deck, cards: deck.cards.map((card) => ({ ...card, text: Object.entries(legacyPlaces).reduce((text, [old, replacement]) => text.replace(old, replacement), card.text) })) })),
   };
+  return upgradeLegacyMap(converted);
 }

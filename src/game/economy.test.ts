@@ -45,4 +45,11 @@ describe('property economy', () => {
     expect(buildingChangeError(classicMap, { ...defaultSettings, evenBuild: false }, built, 'a', 'cobbler', 1, 100)).toBeNull();
     expect(mortgageError(classicMap, defaultSettings, built, 'a', 'orchard', true, 100)).toContain('Sell all buildings');
   });
+  it('explains unavailable building actions, including bank shortages', () => {
+    const incomplete = { ...holdings, orchard: { ...holdings.orchard, owner: 'b' } };
+    expect(buildingChangeError(classicMap, defaultSettings, incomplete, 'a', 'cobbler', 1, 100)).toBe('You need the complete set.');
+    expect(buildingChangeError(classicMap, defaultSettings, holdings, 'a', 'cobbler', 1, 0)).toBe('Not enough cash to build.');
+    const bankEmpty = Object.fromEntries(Array.from({ length: 8 }, (_, index) => [`other-${index}`, { owner: 'b', buildings: 4, mortgaged: false }]));
+    expect(buildingChangeError(classicMap, defaultSettings, { ...holdings, ...bankEmpty }, 'a', 'cobbler', 1, 100)).toBe('The bank has no houses available.');
+  });
 });
