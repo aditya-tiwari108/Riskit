@@ -10,7 +10,7 @@ export const classicMap: BoardMap = {
   version: 1,
   name: 'The Grand Tour',
   description: 'Travel the world and build your property empire.',
-  theme: { board: '#121820', accent: '#8fb9e5' },
+  theme: { board: '#15101f', accent: '#a98bf3' },
   startCash: 1500,
   salary: 200,
   sets: [
@@ -158,6 +158,9 @@ export function upgradeLegacyMap(map: BoardMap): BoardMap {
   const previousSlate = structuredClone(classicMap);
   previousSlate.theme = { board: '#172326', accent: '#ebd3a2' };
   if (canonical(map) === canonical(previousSlate)) return structuredClone(classicMap);
+  const previousBlue = structuredClone(classicMap);
+  previousBlue.theme = { board: '#121820', accent: '#8fb9e5' };
+  if (canonical(map) === canonical(previousBlue)) return structuredClone(classicMap);
   if (canonical(map) === canonical(previousWorld)) return structuredClone(classicMap);
   for (const theme of [{ board: '#c5ded1', accent: '#172c2d' }, { board: '#141321', accent: '#a89aff' }]) {
     const earlyWorld = structuredClone(previousWorld);
