@@ -17,6 +17,18 @@ it('makes bot trade outcomes visible and exchanges a fair offer', () => {
   expect(accepted.holdings.orchard.owner).toBe('human');
   expect(accepted.players.find((player) => player.id === 'bot')?.cash).toBe(1700);
   expect(accepted.log.at(-1)).toContain('completed a trade');
+  const equalValue = advanceBots(proposeTrade(game, 'human', { ...base, giveCash: 60 }));
+  expect(equalValue.holdings.orchard.owner).toBe('human');
+});
+
+it('continues the bot turn while a human has not answered its offer', () => {
+  const game = newGame(classicMap, { ...defaultSettings, randomizeOrder: false, allowBots: true }, [{ id: 'bot', name: 'Bot', isBot: true }, { id: 'human', name: 'Human' }]);
+  const offer = proposeTrade(game, 'bot', { to: 'human', giveCash: 10, receiveCash: 0, giveProperties: [], receiveProperties: [], giveCards: [], receiveCards: [] });
+  let dice = 0;
+  const next = advanceBots(offer, () => dice++ ? 1 : 0);
+  expect(next.players[0].position).toBe(3);
+  expect(next.trade?.to).toBe('human');
+  expect(next.phase).toBe('buy');
 });
 
 it('lets a bot roll, buy a property, and yield its turn', () => {
@@ -49,9 +61,8 @@ it('completes seeded games without getting stuck', () => {
     const random = (max: number) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return Math.floor(seed / 0x100000000 * max); };
     let state = newGame(classicMap, { ...defaultSettings, allowBots: true }, [{ id: 'a', name: 'A', isBot: true }, { id: 'b', name: 'B', isBot: true }, { id: 'c', name: 'C', isBot: true }], random);
     for (let steps = 0; steps < 10000 && state.phase !== 'finished'; steps++) {
-      const actor = state.phase === 'debt' ? state.debt!.playerId : state.phase === 'auction' ? state.auction!.turn : state.phase === 'trade' ? state.trade!.to : state.players[state.current].id;
-      const next = stepBot(state, actor, random);
-      if (!next) throw new Error(`Bot stopped during ${state.phase}.`);
+      const next = advanceBots(state, random);
+      if (next === state) throw new Error(`Bot stopped during ${state.phase}.`);
       state = next;
     }
     expect(state.phase).toBe('finished');
@@ -71,9 +82,8 @@ it('completes games with different house rules and player counts', () => {
     const players = Array.from({ length: playerCount }, (_, index) => ({ id: `bot-${index}`, name: `Bot ${index}`, isBot: true }));
     let state = newGame(classicMap, settings, players, random);
     for (let steps = 0; steps < 15000 && state.phase !== 'finished'; steps++) {
-      const actor = state.phase === 'debt' ? state.debt!.playerId : state.phase === 'auction' ? state.auction!.turn : state.phase === 'trade' ? state.trade!.to : state.players[state.current].id;
-      const next = stepBot(state, actor, random);
-      if (!next) throw new Error(`Scenario ${scenario}: bot stopped during ${state.phase}.`);
+      const next = advanceBots(state, random);
+      if (next === state) throw new Error(`Scenario ${scenario}: bot stopped during ${state.phase}.`);
       state = next;
       if (steps % 25 === 0) {
         const holdings = Object.values(state.holdings);

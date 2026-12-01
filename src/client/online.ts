@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { getRoom } from '../server/rooms';
+import { encodeInvitation, parseInvitationHash } from './invitation-code';
+export { parseInvitationHash } from './invitation-code';
 
 export type RoomView = Awaited<ReturnType<typeof getRoom>>;
 const url = import.meta.env.VITE_SUPABASE_URL || import.meta.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -32,11 +34,7 @@ export async function roomRequest<T>(body: Record<string, unknown>): Promise<T> 
 }
 
 export function invitation(roomId: string, secret: string) {
-  return `${location.origin}/#room=${encodeURIComponent(roomId)}&invite=${encodeURIComponent(secret)}`;
+  return `${location.origin}/#r=${encodeInvitation(roomId, secret)}`;
 }
 
-export function readInvitation() {
-  const values = new URLSearchParams(location.hash.slice(1));
-  const roomId = values.get('room'); const secret = values.get('invite');
-  return roomId && secret ? { roomId, secret } : null;
-}
+export function readInvitation() { return parseInvitationHash(location.hash); }

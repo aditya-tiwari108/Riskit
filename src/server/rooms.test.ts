@@ -109,3 +109,23 @@ it('publishes bot actions separately until a human can take their turn', async (
   const result = await getRoom(store, 'host', created.room.id);
   expect(result.state?.players[result.state.current].name).toBe('Host');
 });
+
+it('keeps a room progressing while a recipient reviews and accepts an offer', async () => {
+  const store = new MemoryStore();
+  const created = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: { ...defaultSettings, randomizeOrder: false } });
+  const guest = await joinRoom(store, 'guest', created.room.id, 'Guest', created.inviteSecret);
+  await startRoom(store, 'host', created.room.id, crypto.randomUUID());
+  if (!store.room?.state) throw new Error('Game did not start');
+  store.room.state.phase = 'end';
+  const offered = await actInRoom(store, 'host', created.room.id, store.room.version, crypto.randomUUID(), { type: 'propose-trade', offer: { to: guest.yourSeatId, giveCash: 40, receiveCash: 0, giveProperties: [], receiveProperties: [], giveCards: [], receiveCards: [] } });
+  const nextTurn = await actInRoom(store, 'host', created.room.id, offered.version, crypto.randomUUID(), { type: 'end' });
+  expect(nextTurn.state?.players[nextTurn.state.current].name).toBe('Guest');
+  expect(nextTurn.state?.trade?.to).toBe(guest.yourSeatId);
+  const reviewed = await actInRoom(store, 'guest', created.room.id, nextTurn.version, crypto.randomUUID(), { type: 'review-trade', tradeId: nextTurn.state!.trade!.id, active: true });
+  expect(reviewed.state?.trade?.reviewingUntil).toBeGreaterThan(Date.now());
+  const accepted = await actInRoom(store, 'guest', created.room.id, reviewed.version, crypto.randomUUID(), { type: 'respond-trade', accept: true });
+  expect(accepted.state?.trade).toBeNull();
+  expect(accepted.state?.phase).toBe('roll');
+  expect(accepted.state?.players.map((player) => player.cash)).toEqual([1460, 1540]);
+  expect((await getRoom(store, 'host', created.room.id)).state?.players.map((player) => player.cash)).toEqual([1460, 1540]);
+});

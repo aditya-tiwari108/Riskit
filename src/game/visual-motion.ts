@@ -21,3 +21,14 @@ export function cardPath(from: number, to: number, boardSize: number, effect: { 
   if (effect.type === 'move-by' && Math.abs(effect.spaces ?? 0) !== steps) return [];
   return Array.from({ length: steps }, (_, index) => (from + direction * (index + 1) + boardSize) % boardSize);
 }
+
+/** Build a continuous slide through board-space centers at a constant speed. */
+export function slideKeyframes(points: Array<{ x: number; y: number }>): Keyframe[] {
+  if (points.length < 2) return [];
+  const distances = [0];
+  for (let i = 1; i < points.length; i++) distances.push(distances[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
+  const total = distances[distances.length - 1];
+  if (total < 1) return [];
+  const destination = points[points.length - 1];
+  return points.map((point, i) => ({ transform: `translate(${point.x - destination.x}px, ${point.y - destination.y}px)`, offset: distances[i] / total }));
+}

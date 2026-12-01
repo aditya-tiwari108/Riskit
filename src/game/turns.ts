@@ -7,7 +7,7 @@ export type TurnPhase = 'roll' | 'buy' | 'end' | 'debt' | 'card' | 'auction' | '
 export type Debt = { playerId: string; creditorId: string | null; amount: number; reason: string; resume: TurnPhase; toVacation: boolean };
 export type Payment = { playerId: string; creditorId: string | null; amount: number };
 export type Auction = { bidders: string[]; turn: string; highestBidder: string | null; bid: number; reason: 'declined' | 'bankruptcy' };
-export type TradeOffer = { from: string; to: string; giveCash: number; receiveCash: number; giveProperties: string[]; receiveProperties: string[]; giveCards: { deckId: string; cardId: string }[]; receiveCards: { deckId: string; cardId: string }[]; resume: TurnPhase };
+export type TradeOffer = { id?: string; reviewingUntil?: number; from: string; to: string; giveCash: number; receiveCash: number; giveProperties: string[]; receiveProperties: string[]; giveCards: { deckId: string; cardId: string }[]; receiveCards: { deckId: string; cardId: string }[]; resume: TurnPhase };
 export type GameState = {
   map: BoardMap; settings: GameSettings; players: Player[]; holdings: Holdings;
   current: number; phase: TurnPhase; doubles: number; dice: [number, number] | null;
@@ -164,6 +164,10 @@ export function declareBankruptcy(state: GameState, actor: string): GameState {
   if (creditor) creditor.cash += player.cash;
   else if (debt.toVacation && next.settings.vacationCash) next.vacationPot += player.cash;
   player.cash = 0; player.bankrupt = true; next.debt = null;
+  if (next.trade && (next.trade.from === actor || next.trade.to === actor)) {
+    next.trade = null;
+    next.log.push(`The pending trade was cancelled because ${player.name} went bankrupt.`);
+  }
   const transferFees: Payment[] = [];
   for (const space of assets) {
     const holding = next.holdings[space.id]; holding.buildings = 0;
@@ -350,7 +354,7 @@ function validateTrade(state: GameState, offer: TradeOffer) {
     for (const id of ids) {
       const space = state.map.spaces.find((item) => item.id === id);
       if (!space || !('price' in space) || state.holdings[id]?.owner !== owner) throw new Error('A property is not owned by the offered player.');
-      if (offer.resume === 'debt' && state.holdings[id].mortgaged) throw new Error('Mortgaged properties cannot be traded while settling a debt.');
+      if ((state.phase === 'debt' || (state.phase === 'trade' && offer.resume === 'debt')) && state.holdings[id].mortgaged) throw new Error('Mortgaged properties cannot be traded while settling a debt.');
       if (space.type === 'property' && state.map.spaces.some((item) => item.type === 'property' && item.setId === space.setId && (state.holdings[item.id]?.buildings ?? 0) > 0)) throw new Error('Sell the buildings in the set before trading.');
     }
   }
@@ -360,23 +364,48 @@ function validateTrade(state: GameState, offer: TradeOffer) {
   }
 }
 
-export function proposeTrade(state: GameState, actor: string, proposal: Omit<TradeOffer, 'from' | 'resume'>): GameState {
+export function proposeTrade(state: GameState, actor: string, proposal: Omit<TradeOffer, 'from' | 'resume' | 'id' | 'reviewingUntil'>): GameState {
   if (!['roll', 'buy', 'end', 'debt'].includes(state.phase) || (state.phase === 'debt' && state.debt?.playerId !== actor)) throw new Error('You cannot propose a trade now.');
-  const offer: TradeOffer = { ...structuredClone(proposal), from: actor, resume: state.phase };
+  if (state.trade) throw new Error('There is already a pending trade.');
+  const offer: TradeOffer = { ...structuredClone(proposal), id: crypto.randomUUID(), from: actor, resume: state.phase };
   validateTrade(state, offer);
-  const next = cloneState(state); next.trade = offer; next.phase = 'trade'; return next;
+  const next = cloneState(state); next.trade = offer;
+  next.log.push(`${next.players.find((player) => player.id === actor)!.name} offered a trade to ${next.players.find((player) => player.id === offer.to)!.name}.`);
+  return next;
+}
+
+/** A short lease avoids leaving a stale review indicator after disconnects. */
+export function reviewTrade(state: GameState, actor: string, tradeId: string, active: boolean, now = Date.now()): GameState {
+  if (!state.trade || state.trade.id !== tradeId || state.trade.to !== actor) throw new Error('This trade is no longer available.');
+  const next = cloneState(state);
+  next.trade!.reviewingUntil = active ? now + 30000 : 0;
+  return next;
+}
+
+/** Accepting must not interrupt an auction, card, or unrelated debt flow. */
+export function tradeAcceptanceAllowed(state: Pick<GameState, 'phase' | 'trade' | 'debt'>): boolean {
+  if (!state.trade) return false;
+  const phase = state.phase === 'trade' ? state.trade.resume : state.phase;
+  return ['roll', 'buy', 'end'].includes(phase) || (phase === 'debt' && state.debt?.playerId === state.trade.from);
 }
 
 export function respondToTrade(state: GameState, actor: string, accept: boolean): GameState {
-  if (state.phase !== 'trade' || !state.trade || (actor !== state.trade.to && !(actor === state.trade.from && !accept))) throw new Error('You cannot respond to this trade.');
-  const next = cloneState(state); const offer = next.trade!; next.trade = null; next.phase = offer.resume;
+  if (!state.trade || (actor !== state.trade.to && !(actor === state.trade.from && !accept))) throw new Error('You cannot respond to this trade.');
+  if (accept && !tradeAcceptanceAllowed(state)) throw new Error('Finish the current action before accepting this trade.');
+  const next = cloneState(state); const offer = next.trade!; next.trade = null;
+  // Rooms created before non-blocking offers may still be in the old trade phase.
+  if (next.phase === 'trade') next.phase = offer.resume;
   if (!accept) {
     const from = next.players.find((player) => player.id === offer.from)!;
     const to = next.players.find((player) => player.id === offer.to)!;
     next.log.push(actor === offer.from ? `${from.name} cancelled the trade with ${to.name}.` : `${to.name} declined ${from.name}'s trade.`);
     return next;
   }
-  validateTrade(next, offer);
+  try { validateTrade(next, offer); }
+  catch (error) {
+    next.log.push(`The trade expired: ${error instanceof Error ? error.message : 'its terms are no longer valid.'}`);
+    return next;
+  }
   const from = next.players.find((player) => player.id === offer.from)!;
   const to = next.players.find((player) => player.id === offer.to)!;
   from.cash += offer.receiveCash - offer.giveCash; to.cash += offer.giveCash - offer.receiveCash;
@@ -389,12 +418,12 @@ export function respondToTrade(state: GameState, actor: string, accept: boolean)
     }
   }
   next.log.push(`${from.name} and ${to.name} completed a trade.`);
-  next.paymentQueue = [...offer.giveProperties.map((id) => ({ id, owner: to.id })), ...offer.receiveProperties.map((id) => ({ id, owner: from.id }))].flatMap(({ id, owner }) => {
+  const transferFees = [...offer.giveProperties.map((id) => ({ id, owner: to.id })), ...offer.receiveProperties.map((id) => ({ id, owner: from.id }))].flatMap(({ id, owner }) => {
     const space = next.map.spaces.find((item) => item.id === id);
     if (!space || !('price' in space) || !next.holdings[id].mortgaged) return [];
     return [{ playerId: owner, creditorId: null, amount: unmortgageCost(space.price) - mortgageValue(space.price) }];
   });
-  if (next.paymentQueue.length) { next.paymentResume = offer.resume; processPayments(next); }
+  if (transferFees.length) { next.paymentQueue = [...transferFees, ...next.paymentQueue]; next.paymentResume = next.phase; processPayments(next); }
   return next;
 }
 

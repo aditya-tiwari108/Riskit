@@ -1,10 +1,10 @@
-import { auctionAction, buyProperty, changeBuilding, changeMortgage, declareBankruptcy, declineProperty, drawCard, endTurn, proposeTrade, respondToTrade, roll, secureRandomInt, sellSetBuildings, settleDebt, useJailCard, type GameState } from './turns.ts';
+import { auctionAction, buyProperty, changeBuilding, changeMortgage, declareBankruptcy, declineProperty, drawCard, endTurn, proposeTrade, respondToTrade, roll, secureRandomInt, sellSetBuildings, settleDebt, tradeAcceptanceAllowed, useJailCard, type GameState } from './turns.ts';
 
 /** One deterministic decision at a time; the authoritative server invokes this only for bot seats. */
 export function stepBot(state: GameState, botId: string, randomInt: (max: number) => number = secureRandomInt): GameState | null {
   const player = state.players.find((item) => item.id === botId);
   if (!player || player.bankrupt || !player.isBot) return null;
-  if (state.phase === 'trade' && state.trade?.to === botId) {
+  if (state.trade?.to === botId && tradeAcceptanceAllowed(state)) {
     const offer = state.trade;
     const valueOf = (ids: string[]) => ids.reduce((total, id) => {
       const space = state.map.spaces.find((item) => item.id === id);
@@ -13,7 +13,7 @@ export function stepBot(state: GameState, botId: string, randomInt: (max: number
     }, 0);
     const offered = offer.giveCash + valueOf(offer.giveProperties) + offer.giveCards.length * 50;
     const requested = offer.receiveCash + valueOf(offer.receiveProperties) + offer.receiveCards.length * 50;
-    const accept = offered > 0 && offered >= requested * 1.25;
+    const accept = offered > 0 && offered >= requested;
     return respondToTrade(state, botId, accept);
   }
   if (state.phase === 'auction' && state.auction?.turn === botId) {

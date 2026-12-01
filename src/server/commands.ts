@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { auctionAction, buyProperty, changeBuilding, changeMortgage, declareBankruptcy, declineProperty, drawCard, endTurn, payJailFine, proposeTrade, respondToTrade, roll, secureRandomInt, sellSetBuildings, settleDebt, useJailCard, type GameState } from '../game/turns.ts';
+import { auctionAction, buyProperty, changeBuilding, changeMortgage, declareBankruptcy, declineProperty, drawCard, endTurn, payJailFine, proposeTrade, respondToTrade, reviewTrade, roll, secureRandomInt, sellSetBuildings, settleDebt, tradeAcceptanceAllowed, useJailCard, type GameState } from '../game/turns.ts';
 import { stepBot } from '../game/bot.ts';
 
 const id = z.string().min(1).max(100);
@@ -14,6 +14,7 @@ const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('auction'), bid: z.number().int().min(1).max(1000000).nullable() }),
   z.strictObject({ type: z.literal('propose-trade'), offer: trade }),
   z.strictObject({ type: z.literal('respond-trade'), accept: z.boolean() }),
+  z.strictObject({ type: z.literal('review-trade'), tradeId: z.string().uuid(), active: z.boolean() }),
 ]);
 
 export function applyCommand(state: GameState, actor: string, input: unknown, randomInt: (max: number) => number = secureRandomInt): GameState {
@@ -36,6 +37,7 @@ export function applyCommand(state: GameState, actor: string, input: unknown, ra
     case 'auction': return auctionAction(state, actor, command.bid);
     case 'propose-trade': return proposeTrade(state, actor, command.offer);
     case 'respond-trade': return respondToTrade(state, actor, command.accept);
+    case 'review-trade': return reviewTrade(state, actor, command.tradeId, command.active);
   }
 }
 
@@ -43,7 +45,8 @@ export function advanceBots(state: GameState, randomInt: (max: number) => number
   let next = state;
   for (let count = 0; count < limit; count++) {
     if (next.phase === 'finished') return next;
-    const actor = next.phase === 'debt' ? next.debt?.playerId : next.phase === 'auction' ? next.auction?.turn : next.phase === 'trade' ? next.trade?.to : next.players[next.current]?.id;
+    const botRecipient = next.trade && tradeAcceptanceAllowed(next) && next.players.find((player) => player.id === next.trade!.to)?.isBot ? next.trade.to : undefined;
+    const actor = botRecipient ?? (next.phase === 'debt' ? next.debt?.playerId : next.phase === 'auction' ? next.auction?.turn : next.phase === 'trade' ? next.trade?.to : next.players[next.current]?.id);
     if (!actor || !next.players.find((player) => player.id === actor)?.isBot) return next;
     const advanced = stepBot(next, actor, randomInt);
     if (!advanced) throw new Error('Bot could not act.');

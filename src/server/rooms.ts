@@ -27,7 +27,7 @@ const settingsSchema = z.strictObject({
 });
 const nicknameSchema = z.string().trim().min(1).max(30);
 const requestIdSchema = z.string().uuid();
-const token = () => { const bytes = crypto.getRandomValues(new Uint8Array(24)); return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(''); };
+const token = () => { const bytes = crypto.getRandomValues(new Uint8Array(12)); return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(''); };
 async function hash(value: string) { const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)); return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(''); }
 function requireMember(room: StoredRoom | null, userId: string): { room: StoredRoom; seat: Seat } {
   const seat = room?.seats.find((item) => item.userId === userId && !item.isBot);
@@ -50,7 +50,7 @@ export async function createRoom(store: RoomStore, userId: string, input: { name
 
 export async function joinRoom(store: RoomStore, userId: string, id: string, name: unknown, secret: string | null) {
   const cleaned = nicknameSchema.parse(name);
-  if (secret !== null && !/^[a-f0-9]{48}$/.test(secret)) throw new Error('Invalid invitation.');
+  if (secret !== null && !/^(?:[a-f0-9]{24}|[a-f0-9]{48})$/.test(secret)) throw new Error('Invalid invitation.');
   const room = await store.join(id, userId, cleaned, secret ? await hash(secret) : null);
   requireMember(room, userId);
   return safeRoom(room, userId);

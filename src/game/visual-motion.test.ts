@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { cardPath, newLogEntries, rollPath } from './visual-motion';
+import { cardPath, newLogEntries, rollPath, slideKeyframes } from './visual-motion';
+
+it('slides around a board corner without crossing the center', () => {
+  const path = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 10 }];
+  const frames = slideKeyframes(path);
+  expect(frames.map((frame) => frame.transform)).toEqual(['translate(-20px, -10px)', 'translate(-10px, -10px)', 'translate(0px, -10px)', 'translate(0px, 0px)']);
+  expect(frames.map((frame) => frame.offset)).toEqual([0, 1 / 3, 2 / 3, 1]);
+});
 
 describe('visual movement', () => {
   it('follows the dice across start and stops at the authoritative position', () => {

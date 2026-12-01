@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { classicMap } from './classic-map';
 import { defaultSettings } from './types';
-import { auctionAction, buyProperty, declareBankruptcy, declineProperty, drawCard, endTurn, newGame, proposeTrade, respondToTrade, roll, settleDebt, useJailCard } from './turns';
+import { stepBot } from './bot';
+import { auctionAction, buyProperty, declareBankruptcy, declineProperty, drawCard, endTurn, newGame, proposeTrade, respondToTrade, reviewTrade, roll, settleDebt, useJailCard } from './turns';
 
 const fresh = () => newGame(classicMap, { ...defaultSettings, randomizeOrder: false }, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]);
 describe('turn foundations', () => {
@@ -18,6 +19,16 @@ describe('turn foundations', () => {
     expect(bought.holdings.orchard.owner).toBe('a');
     expect(bought.players[0].cash).toBe(1440);
     expect(() => buyProperty(landed, 'b')).toThrow();
+  });
+  it.each([false, true])('transfers rent to the owner when the visitor is bot: %s', (isBot) => {
+    const game = newGame(classicMap, { ...defaultSettings, allowBots: true, randomizeOrder: false }, [{ id: 'a', name: 'Visitor', isBot }, { id: 'b', name: 'Owner' }]);
+    game.holdings.orchard.owner = 'b';
+    let die = 0;
+    const result = isBot ? stepBot(game, 'a', () => die++ ? 1 : 0)! : roll(game, 'a', [1, 2]);
+    const rent = 4;
+    expect(result.players[0].cash).toBe(1500 - rent);
+    expect(result.players[1].cash).toBe(1500 + rent);
+    expect(result.log.at(-1)).toContain('in rent to Owner');
   });
   it('starts an auction when a player declines and the rule is enabled', () => {
     const landed = roll(fresh(), 'a', [1, 2]);
@@ -109,6 +120,55 @@ describe('turn foundations', () => {
     expect(traded.players[1].cash).toBe(1477);
     expect(traded.phase).toBe('roll');
   });
+  it('keeps turns moving while a trade waits and accepts against the current phase', () => {
+    const game = fresh();
+    game.holdings.cobbler.owner = 'a';
+    const offered = proposeTrade(game, 'a', { to: 'b', giveCash: 0, receiveCash: 20, giveProperties: ['cobbler'], receiveProperties: [], giveCards: [], receiveCards: [] });
+    expect(offered.phase).toBe('roll');
+    const landed = roll(offered, 'a', [1, 2]);
+    expect(landed.phase).toBe('buy');
+    expect(landed.trade).not.toBeNull();
+    const traded = respondToTrade(landed, 'b', true);
+    expect(traded.phase).toBe('buy');
+    expect(traded.pendingSpace).toBe(landed.pendingSpace);
+    expect(traded.holdings.cobbler.owner).toBe('b');
+    expect(buyProperty(traded, 'a').phase).toBe('end');
+  });
+  it('expires an offer when a player spends the offered money', () => {
+    const game = fresh(); game.players[0].cash = 100;
+    const offer = proposeTrade(game, 'a', { to: 'b', giveCash: 100, receiveCash: 0, giveProperties: [], receiveProperties: [], giveCards: [], receiveCards: [] });
+    const spent = buyProperty(roll(offer, 'a', [1, 2]), 'a');
+    const result = respondToTrade(spent, 'b', true);
+    expect(result.trade).toBeNull();
+    expect(result.players.map((player) => player.cash)).toEqual([40, 1500]);
+    expect(result.log.at(-1)).toContain('trade expired');
+    expect(result.phase).toBe('end');
+  });
+  it('lets an auction continue and defers acceptance without losing the offer', () => {
+    const game = fresh();
+    const offer = proposeTrade(game, 'a', { to: 'b', giveCash: 20, receiveCash: 0, giveProperties: [], receiveProperties: [], giveCards: [], receiveCards: [] });
+    const auction = declineProperty(roll(offer, 'a', [1, 2]), 'a');
+    expect(() => respondToTrade(auction, 'b', true)).toThrow('Finish the current action');
+    expect(auction.trade).not.toBeNull();
+    const result = auctionAction(auctionAction(auction, 'a', null), 'b', null);
+    expect(respondToTrade(result, 'b', true).phase).toBe('end');
+  });
+  it('honors legacy rooms paused on a trade', () => {
+    const game = fresh();
+    const offer = proposeTrade(game, 'a', { to: 'b', giveCash: 10, receiveCash: 0, giveProperties: [], receiveProperties: [], giveCards: [], receiveCards: [] });
+    offer.phase = 'trade';
+    expect(respondToTrade(offer, 'b', true).phase).toBe('roll');
+  });
+  it('lets only the recipient indicate they are reviewing the current offer', () => {
+    const offer = proposeTrade(fresh(), 'a', { to: 'b', giveCash: 10, receiveCash: 0, giveProperties: [], receiveProperties: [], giveCards: [], receiveCards: [] });
+    const id = offer.trade!.id!;
+    expect(() => reviewTrade(offer, 'a', id, true, 1000)).toThrow();
+    expect(() => reviewTrade(offer, 'b', crypto.randomUUID(), true, 1000)).toThrow();
+    const reviewing = reviewTrade(offer, 'b', id, true, 1000);
+    expect(reviewing.trade?.reviewingUntil).toBe(31000);
+    expect(reviewing.phase).toBe('roll');
+    expect(reviewTrade(reviewing, 'b', id, false, 2000).trade?.reviewingUntil).toBe(0);
+  });
   it('lets a debtor sell an unmortgaged property to raise cash before settling', () => {
     const game = fresh(); game.players[0].cash = 0; game.holdings.cobbler.owner = 'a';
     const owing = roll(game, 'a', [1, 3]);
@@ -129,6 +189,14 @@ describe('turn foundations', () => {
     expect(allPass.holdings.cobbler.owner).toBeNull();
     expect(allPass.current).toBe(1);
     expect(allPass.phase).toBe('roll');
+  });
+  it('cancels an offer when a participant goes bankrupt', () => {
+    const game = newGame(classicMap, { ...defaultSettings, randomizeOrder: false }, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }]);
+    game.players[0].cash = 0;
+    const offer = proposeTrade(game, 'a', { to: 'b', giveCash: 0, receiveCash: 100, giveProperties: [], receiveProperties: [], giveCards: [], receiveCards: [] });
+    const result = declareBankruptcy(roll(offer, 'a', [1, 3]), 'a');
+    expect(result.trade).toBeNull();
+    expect(result.log.some((entry) => entry.includes('pending trade was cancelled'))).toBe(true);
   });
   it('ends the game when only one player remains', () => {
     const game = fresh(); game.players[0].cash = 0;
