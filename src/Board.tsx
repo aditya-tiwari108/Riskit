@@ -1,7 +1,7 @@
 import { Dice5 } from 'lucide-react';
 import type { BoardMap } from './game/types';
 import { TileIcon } from './TileIcon';
-import { FlagBadge } from './FlagBadge';
+import { FlagBackdrop, FlagBadge } from './FlagBadge';
 import { boardTextColor } from './board-color';
 const money = (n: number) => `$${n.toLocaleString()}`;
 
@@ -12,11 +12,11 @@ function spacePosition(index: number) {
   return { gridColumn: 1, gridRow: 41 - index };
 }
 
-export function Board({ map, selected, onSelect, children }: { map: BoardMap; selected?: number; onSelect?: (index: number) => void; children?: React.ReactNode }) {
-  return <div className="board" aria-label={`Board preview: ${map.name}`} style={{ background: map.theme.board, '--board-text': boardTextColor(map.theme.board) } as React.CSSProperties}>
+export function Board({ map, selected, onSelect, children, compact = false }: { map: BoardMap; selected?: number; onSelect?: (index: number) => void; children?: React.ReactNode; compact?: boolean }) {
+  return <div className={`board ${compact ? 'board--compact' : ''}`} aria-label={`Board preview: ${map.name}`} style={{ background: map.theme.board, '--board-text': boardTextColor(map.theme.board) } as React.CSSProperties}>
     {map.spaces.map((space, index) => {
       const set = space.type === 'property' ? map.sets.find((item) => item.id === space.setId) : undefined;
-      const content = <><span className="tile-color" style={{ background: set?.color ?? 'transparent' }} /><span className="tile-icon"><TileIcon space={space} /></span><span className="tile-name">{space.name}</span><FlagBadge code={space.flag} />{'price' in space && <span className="tile-price">{money(space.price)}</span>}</>;
+      const content = <><FlagBackdrop code={space.flag} /><span className="tile-color" style={{ background: set?.color ?? 'transparent' }} /><span className="tile-icon"><TileIcon space={space} /></span><span className="tile-name">{space.name}</span><FlagBadge code={space.flag} />{'price' in space && <span className="tile-price">{money(space.price)}</span>}</>;
       const style = { ...spacePosition(index), '--tile-accent': space.tileColor ?? set?.color ?? '#686185' } as React.CSSProperties;
       return onSelect ? <button key={space.id} className={`tile tile-${space.type} ${space.tileColor ? "custom-tile-color" : ""} ${index % 10 === 0 ? 'corner' : index < 10 ? 'edge-top' : index < 20 ? 'edge-right' : index < 30 ? 'edge-bottom' : 'edge-left'} ${selected === index ? 'selected' : ''}`} style={style} onClick={() => onSelect(index)} aria-label={`Edit ${space.name}`}>{content}</button> : <div key={space.id} className={`tile tile-${space.type} ${space.tileColor ? "custom-tile-color" : ""} ${index % 10 === 0 ? 'corner' : index < 10 ? 'edge-top' : index < 20 ? 'edge-right' : index < 30 ? 'edge-bottom' : 'edge-left'}`} style={style}>{content}</div>;
     })}

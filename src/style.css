@@ -45,3 +45,40 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#e3c
 .mini-token{position:relative;border:1px solid #ffffffa6;box-shadow:inset -2px -3px 3px #0004,0 2px 5px #0009}.mini-token::before,.mini-token::after{content:'';position:absolute;width:30%;height:30%;top:30%;background:radial-gradient(circle at 65% 60%,#212121 0 25%,#fff 30%);border-radius:50%}.mini-token::before{left:17%}.mini-token::after{right:17%}.property-card .space-details p{margin:0 0 8px}.property-card>p{padding-bottom:3px}.property-card>.space-details{padding-top:8px}
 .invite-controls{display:flex;gap:8px;margin-top:16px}.invite-controls input{min-width:0;flex:1;border:1px solid var(--line);border-radius:7px;background:var(--page);color:var(--ink);padding:10px;font-size:12px}.lobby-side .invite-controls .outline-button{margin-top:0}
 .editor-panel .tile-color-toggle{flex-direction:row;align-items:center;gap:9px}.editor-panel .tile-color-toggle input{width:auto}.tile.custom-tile-color,.game-tile.custom-tile-color{background:linear-gradient(145deg,color-mix(in srgb,var(--tile-accent) 48%,#3a3b50),color-mix(in srgb,var(--tile-accent) 30%,#242339))}
+
+/* Flags fill their circular frames; a second, softly blurred copy gives each deed its character. */
+.flag-badge svg{width:150%;max-width:none;height:100%;margin-left:-25%;transform:none}
+.flag-backdrop{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:-1}
+.flag-backdrop svg{display:block;width:160%;height:160%;max-width:none;margin:-30%;filter:blur(7px) saturate(1.1);opacity:.36}
+.property-card{position:relative;isolation:isolate}
+.property-card>.flag-backdrop svg{opacity:.22;filter:blur(24px) saturate(.9)}
+
+/* A thumbnail has its own simplified artwork, not a squeezed full-size board. */
+.board--compact{gap:1px;padding:2px;overflow:hidden}
+.board--compact .tile{overflow:hidden;border-radius:2px;padding:1px}
+.board--compact .tile-name,.board--compact .tile-price,.board--compact .flag-badge{display:none}
+.board--compact .tile-icon svg,.board--compact .corner .tile-icon svg{width:8px;height:8px}
+.board--compact .surprise-symbol,.board--compact .edge-left .surprise-symbol,.board--compact .edge-right .surprise-symbol{font-size:9px}
+.board--compact .board-center{transform:none}
+.board--compact .board-overline,.board--compact .board-center-line,.board--compact .board-center p,.board--compact .board-center>svg{display:none}
+.board--compact .board-wordmark{font-size:clamp(20px,10cqw,34px);letter-spacing:-2px}
+
+/* Six actual faces give the dice depth while the roll is in flight. */
+.center-dice{gap:clamp(20px,4cqw,40px);padding:14px 10px}
+.die-scene{--die-size:clamp(38px,7cqw,66px);width:var(--die-size);height:var(--die-size);display:block;perspective:300px;filter:drop-shadow(0 10px 8px #0009)}
+.die-cube{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;transform:rotateX(-20deg) rotateY(-30deg);transition:transform .3s ease-out}
+.die-cube.rolling{animation:die-tumble .65s linear infinite}
+.die-scene:nth-child(2) .die-cube.rolling{animation-direction:reverse;animation-duration:.8s}
+.die-face{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:15%;gap:5%;border-radius:18%;background:linear-gradient(135deg,#fff,#ddd9d1);box-shadow:inset 0 0 0 1px #ccc8c0,inset -4px -5px 7px #bdb9b1}
+.die-face span{width:65%;height:65%;align-self:center;justify-self:center;border-radius:50%}
+.die-face .pip{background:#262320;box-shadow:inset 0 1px 1px #0008}
+.die-face-0{transform:translateZ(calc(var(--die-size)/2))}
+.die-face-1{transform:rotateY(180deg) translateZ(calc(var(--die-size)/2))}
+.die-face-2{transform:rotateY(90deg) translateZ(calc(var(--die-size)/2))}
+.die-face-3{transform:rotateY(-90deg) translateZ(calc(var(--die-size)/2))}
+.die-face-4{transform:rotateX(90deg) translateZ(calc(var(--die-size)/2))}
+.die-face-5{transform:rotateX(-90deg) translateZ(calc(var(--die-size)/2))}
+@keyframes die-tumble{to{transform:rotateX(700deg) rotateY(690deg)}}
+.mini-token{animation:token-hop .12s ease-out}
+@keyframes token-hop{from{transform:translateY(-7px) scale(.85)}to{transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.die-cube.rolling,.mini-token{animation:none}.die-cube{transition:none}}

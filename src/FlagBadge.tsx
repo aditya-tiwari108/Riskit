@@ -10,3 +10,9 @@ export function FlagBadge({ code }: { code?: string }) {
   const Flag = (flags as Record<string, (props: { 'aria-hidden'?: boolean }) => React.JSX.Element>)[code];
   return Flag ? <span className="flag-badge" title={countryName(code)}><Flag aria-hidden /></span> : null;
 }
+
+export function FlagBackdrop({ code }: { code?: string }) {
+  if (!code) return null;
+  const Flag = (flags as Record<string, (props: { 'aria-hidden'?: boolean }) => React.JSX.Element>)[code];
+  return Flag ? <span className="flag-backdrop" aria-hidden="true"><Flag aria-hidden /></span> : null;
+}
