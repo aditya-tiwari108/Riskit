@@ -10,7 +10,7 @@ export const classicMap: BoardMap = {
   version: 1,
   name: 'The Grand Tour',
   description: 'Travel the world and build your property empire.',
-  theme: { board: '#172326', accent: '#ebd3a2' },
+  theme: { board: '#121820', accent: '#8fb9e5' },
   startCash: 1500,
   salary: 200,
   sets: [
@@ -155,6 +155,9 @@ export function upgradeLegacyMap(map: BoardMap): BoardMap {
   previousWorld.decks = previousWorld.decks.map((deck) => ({ ...deck, name: deck.id === 'chance' ? 'Opportunity' : 'Community' }));
   const canonical = (value: unknown) => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
     ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
+  const previousSlate = structuredClone(classicMap);
+  previousSlate.theme = { board: '#172326', accent: '#ebd3a2' };
+  if (canonical(map) === canonical(previousSlate)) return structuredClone(classicMap);
   if (canonical(map) === canonical(previousWorld)) return structuredClone(classicMap);
   for (const theme of [{ board: '#c5ded1', accent: '#172c2d' }, { board: '#141321', accent: '#a89aff' }]) {
     const earlyWorld = structuredClone(previousWorld);

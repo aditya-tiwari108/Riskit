@@ -1,0 +1,43 @@
+/* A neutral, deep-blue table lets the board and its pieces carry the color. */
+:root{--page:#10151e;--surface:#1b2431;--raised:#273344;--line:#394657;--ink:#f6f7fa;--muted:#b2bdca;--subtle:#8c9aab;--accent:#92bff0;--accent-ink:#102033;--mint:#9fc8f3}
+body{background:var(--page);color:var(--ink)}
+.topbar{height:66px;border:0;padding:0 4%;gap:28px}
+.topbar nav{margin-left:auto}.topbar nav button{color:var(--muted)}
+.brand{font:800 24px 'DM Sans',sans-serif;letter-spacing:-1px}.brand-mark{width:30px;height:30px}
+.primary{background:#86b8e9;color:#102033}.primary:hover:not(:disabled){background:#a8d0f8}
+.outline-button{background:#293647;border-color:#43546a;color:#f1f5f9}.outline-button:hover:not(:disabled){background:#35465a}
+.text-button,.back{color:#c2d6eb}.panel{background:var(--surface);border-color:var(--line)}
+.switch{background:#475566}.switch.on{background:#6d9cd0}.setting-icon{color:#a6c9ed}
+.form-row select,.editor-panel input,.editor-panel select,.card-editor select,.card-editor input,.set-row input,.join-box input,.nickname-input,.public-rooms>input,.action-panel input,.trade-form input,.trade-form select,.space-select select{background:var(--raised);border-color:#52657a;color:var(--ink)}
+.home-lobby{position:relative;isolation:isolate;overflow:hidden;min-height:calc(100vh - 66px);padding:40px 20px 90px}
+.home-die{width:120px;height:120px;background:none;box-shadow:none;transform:rotate(-8deg);border-radius:0;display:grid;place-items:center}
+.home-die .die-scene{--die-size:90px}
+.home-lobby h1{font:900 clamp(64px,8vw,92px)/1 'DM Sans',sans-serif;letter-spacing:-5px;margin:18px 0 0}
+.home-lobby h1 span{color:var(--accent)}
+.home-lobby>input{margin-top:54px;background:#222e3e;border:1px solid #35475c}
+.home-play{background:#82b6eb;color:#10243b;box-shadow:0 5px 0 #4d7fac,0 12px 22px #0004}
+.home-play:active{transform:translateY(3px);box-shadow:0 2px 0 #4d7fac}
+.home-links{gap:8px}.home-links .outline-button{font-size:12px}
+.home-art{position:absolute;z-index:-1;inset:auto 50% -185px;transform:translateX(-50%);width:min(850px,110vw);height:430px;pointer-events:none;opacity:.85}
+.art-icon,.art-question{position:absolute;display:grid;place-items:center;filter:drop-shadow(0 8px 10px #0006);animation:art-drift 5s ease-in-out infinite alternate}
+.art-icon svg{width:100%;height:100%;stroke-width:2.5}
+.art-plane{left:18%;top:32%;width:45px;color:#b4d3e8;transform:rotate(-30deg)}
+.art-gift{left:30%;top:51%;width:68px;color:#e7a556;animation-delay:-2s}
+.art-zap{left:50%;top:25%;width:65px;color:#edc65c;animation-delay:-1s}
+.art-house{right:19%;top:48%;width:57px;color:#77baa8;animation-delay:-3s}
+.art-coin{right:32%;top:15%;width:45px;color:#dc9b77;animation-delay:-4s}
+.art-question{left:47%;top:56%;font:900 100px/.8 'DM Sans',sans-serif;color:#e58ca0;transform:rotate(15deg);animation-delay:-2.5s}
+@keyframes art-drift{from{translate:0 0}to{translate:0 -9px}}
+.join-link-form{width:min(400px,100%);margin-top:18px;text-align:left}.join-link-form label{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}.join-link-form div{display:flex;gap:8px}.join-link-form input{min-width:0;flex:1;background:var(--raised);border:1px solid var(--line);border-radius:7px;color:var(--ink);padding:12px}.join-link-form .primary{min-height:42px;padding:10px 16px}
+.room-tools{display:flex;align-items:center;gap:8px}.sound-toggle{display:grid;place-items:center;width:40px;height:40px;border:0;background:none;color:var(--muted);border-radius:8px}.sound-toggle:hover{background:var(--raised);color:var(--ink)}
+.game-tile,.tile{background:linear-gradient(145deg,color-mix(in oklab,var(--tile-accent) 30%,#344253),color-mix(in oklab,var(--tile-accent) 14%,#202b3a));box-shadow:inset 0 0 15px #ffffff08}
+.game-tile.corner,.tile.corner{background:linear-gradient(145deg,#344155,#253044)}
+.tile.custom-tile-color,.game-tile.custom-tile-color{background:linear-gradient(145deg,color-mix(in oklab,var(--tile-accent) 48%,#344253),color-mix(in oklab,var(--tile-accent) 28%,#202b3a))}
+.tile-card:has(.treasure-symbol){background:linear-gradient(140deg,#3d3b42,#2b303a)}
+.game-tile .tile-name,.tile .tile-name{font-size:clamp(9px,1.55cqw,17px);line-height:1.02}
+.game-tile .tile-price,.tile .tile-price{font-size:clamp(8px,1.15cqw,13px)}
+.tile-players{z-index:7;gap:1px;max-width:100%}.mini-token{width:clamp(21px,3.5cqw,36px);height:clamp(21px,3.5cqw,36px)}
+.drawn-card{background:#27384a;border-color:#a8c9ee66;color:var(--ink)}.drawn-card span{color:#b6d5f4}
+.lobby-main h1{font-size:24px;margin:0}.lobby-list{margin:16px 0}.lobby-main{padding:22px}
+@media(max-width:650px){.home-lobby{min-height:calc(100vh - 66px);padding-top:35px}.home-die{width:100px;height:100px}.home-die .die-scene{--die-size:75px}.home-lobby>input{margin-top:35px}.home-art{bottom:-210px}.home-links .outline-button{padding:10px}.mini-token{width:clamp(18px,3.5cqw,28px);height:clamp(18px,3.5cqw,28px)}}
+@media(prefers-reduced-motion:reduce){.art-icon,.art-question{animation:none}}
