@@ -94,6 +94,7 @@ body{background:var(--page)}
 .switch{background:#494151}.switch.on{background:#aa91d7}
 .online-page{max-width:1500px}
 .online-top{margin-bottom:16px}
+.game-board,.lobby-board .board{max-width:min(100%, max(360px, calc(100vh - 180px)));margin-inline:auto}
 .room-label{color:var(--subtle)}.room-label strong{color:var(--ink)}
 .lobby-layout{grid-template-columns:minmax(0,1fr) minmax(300px,360px);align-items:start}
 .lobby-board{position:relative;min-width:0}
