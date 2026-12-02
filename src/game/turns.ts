@@ -7,12 +7,14 @@ export type TurnPhase = 'roll' | 'buy' | 'end' | 'debt' | 'card' | 'auction' | '
 export type Debt = { playerId: string; creditorId: string | null; amount: number; reason: string; resume: TurnPhase; toVacation: boolean };
 export type Payment = { playerId: string; creditorId: string | null; amount: number };
 export type Auction = { bidders: string[]; turn: string; highestBidder: string | null; bid: number; reason: 'declined' | 'bankruptcy' };
+export type CardDraw = { id: string; playerId: string; deckId: string; cardId: string };
 export type TradeOffer = { id?: string; reviewingUntil?: number; from: string; to: string; giveCash: number; receiveCash: number; giveProperties: string[]; receiveProperties: string[]; giveCards: { deckId: string; cardId: string }[]; receiveCards: { deckId: string; cardId: string }[]; resume: TurnPhase };
 export type GameState = {
   map: BoardMap; settings: GameSettings; players: Player[]; holdings: Holdings;
   current: number; phase: TurnPhase; doubles: number; dice: [number, number] | null;
   pendingSpace: string | null; pendingDeck: string | null; debt: Debt | null; auction: Auction | null; vacationPot: number;
   deckOrder: Record<string, string[]>;
+  cardDraws?: CardDraw[];
   paymentQueue: Payment[];
   paymentResume: TurnPhase;
   trade: TradeOffer | null;
@@ -227,6 +229,9 @@ export function drawCard(state: GameState, actor: string, randomInt: (max: numbe
   const card = deck.cards.find((item) => item.id === cardId);
   if (!card) throw new Error('Card not found.');
   next.log.push(`${player.name} drew: ${card.text}`);
+  next.cardDraws = [...(next.cardDraws ?? []).slice(-7), {
+    id: crypto.randomUUID(), playerId: actor, deckId: deck.id, cardId,
+  }];
   const effect = card.effect;
   if (effect.type === 'get-out-of-jail') player.jailCards.push({ deckId: deck.id, cardId });
   else order.push(cardId);

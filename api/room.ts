@@ -1,12 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, leaveLobby, listPublicRooms, removeBot, sendChat, startRoom, updateLobby } from '../src/server/rooms.ts';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, leaveLobby, listPublicRooms, removeBot, sendChat, startRoom, updateLobby } from '../src/server/rooms.ts';
 import { SupabaseRoomStore } from '../src/server/supabase-store.ts';
 
 const uuid = z.string().uuid();
 const bodySchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('create'), name: z.string(), map: z.unknown(), settings: z.unknown() }),
   z.strictObject({ type: z.literal('join'), roomId: uuid, name: z.string(), secret: z.string().nullable() }),
+  z.strictObject({ type: z.literal('join-code'), code: z.string().max(16), name: z.string() }),
   z.strictObject({ type: z.literal('get'), roomId: uuid }),
   z.strictObject({ type: z.literal('chat'), roomId: uuid, requestId: uuid, text: z.string().min(1).max(300) }),
   z.strictObject({ type: z.literal('list') }),
@@ -42,6 +43,7 @@ export default {
       switch (payload.type) {
         case 'create': return json(await createRoom(store, user, payload));
         case 'join': return json(await joinRoom(store, user, payload.roomId, payload.name, payload.secret));
+        case 'join-code': return json(await joinRoomByCode(store, user, payload.code, payload.name));
         case 'get': return json(await getRoom(store, user, payload.roomId));
         case 'chat': return json(await sendChat(store, user, payload.roomId, payload.requestId, payload.text));
         case 'list': return json(await listPublicRooms(store));

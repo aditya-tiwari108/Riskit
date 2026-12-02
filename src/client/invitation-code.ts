@@ -25,3 +25,17 @@ export function parseInvitationHash(hash: string): { roomId: string; secret: str
   const roomId = values.get('room'); const secret = values.get('invite');
   return roomId && secret && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(roomId) && /^(?:[a-f0-9]{24}|[a-f0-9]{48})$/i.test(secret) ? { roomId: roomId.toLowerCase(), secret: secret.toLowerCase() } : null;
 }
+import { normalizeRoomCode, roomCodeFromPath } from '../game/room-code';
+
+export type Invitation = { roomId: string; secret: string } | { code: string };
+
+
+export function parseInvitation(value: string, origin: string): Invitation | null {
+  const code = normalizeRoomCode(value);
+  if (code) return { code };
+  try {
+    const url = new URL(value, origin);
+    const pathCode = roomCodeFromPath(url.pathname);
+    return pathCode ? { code: pathCode } : parseInvitationHash(url.hash);
+  } catch { return null; }
+}

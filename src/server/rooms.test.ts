@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { classicMap } from '../game/classic-map';
 import { defaultSettings } from '../game/types';
-import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, sendChat, startRoom, updateLobby, type RoomStore, type StoredRoom } from './rooms';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, sendChat, startRoom, updateLobby, type RoomStore, type StoredRoom } from './rooms';
 
 class MemoryStore implements RoomStore {
   room: StoredRoom | null = null;
@@ -25,6 +25,37 @@ class MemoryStore implements RoomStore {
     this.requests.add(requestId); this.room = structuredClone(next); return 'saved' as const;
   }
 }
+
+it('joins a private room by its short code and rejects incorrect codes', async () => {
+  const store = new MemoryStore();
+  const created = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: defaultSettings });
+  const code = created.inviteSecret;
+  expect(code).toHaveLength(8);
+  const wrongCode = (code[0] === 'a' ? 'b' : 'a') + code.slice(1);
+  await expect(joinRoomByCode(store, 'guest', wrongCode, 'Guest')).rejects.toThrow();
+  const guest = await joinRoomByCode(store, 'guest', code.toUpperCase(), 'Guest');
+  expect(guest.id).toBe(created.room.id);
+  expect(guest.seats).toHaveLength(2);
+  expect(guest).not.toHaveProperty('inviteSecret');
+});
+
+it('publishes the drawn card to other players without revealing the deck order', async () => {
+  const store = new MemoryStore();
+  const created = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: { ...defaultSettings, randomizeOrder: false } });
+  const id = created.room.id;
+  await joinRoomByCode(store, 'guest', created.inviteSecret, 'Guest');
+  const started = await startRoom(store, 'host', id, crypto.randomUUID());
+  const state = store.room!.state!;
+  state.players[0].position = 7;
+  state.phase = 'card';
+  state.pendingDeck = 'chance';
+  state.deckOrder.chance = ['back'];
+  await actInRoom(store, 'host', id, started.version, crypto.randomUUID(), { type: 'draw' });
+  const guest = await getRoom(store, 'guest', id);
+  expect(guest.state?.cardDraws).toEqual([{ id: expect.any(String), playerId: started.yourSeatId, deckId: 'chance', cardId: 'back' }]);
+  expect(guest.state?.players[0].position).toBe(4);
+  expect(guest.state).not.toHaveProperty('deckOrder');
+});
 
 it('syncs chat for room members and rejects outsiders, empty messages and duplicates', async () => {
   const store = new MemoryStore();

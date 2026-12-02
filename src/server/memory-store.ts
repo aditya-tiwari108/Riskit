@@ -1,10 +1,14 @@
 import type { RoomStore, StoredRoom } from './rooms';
+import { RoomIdConflict } from './rooms.ts';
 
 /** Local development and tests only; data is lost when the dev server stops. */
 export class MemoryRoomStore implements RoomStore {
   private rooms = new Map<string, StoredRoom>();
   private requests = new Set<string>();
-  async create(room: StoredRoom) { this.rooms.set(room.id, structuredClone(room)); }
+  async create(room: StoredRoom) {
+    if (this.rooms.has(room.id)) throw new RoomIdConflict();
+    this.rooms.set(room.id, structuredClone(room));
+  }
   async load(id: string) { const room = this.rooms.get(id); return room ? structuredClone(room) : null; }
   async listPublic() {
     return [...this.rooms.values()].filter((room) => !room.settings.privateRoom && room.status === 'lobby' && room.seats.length < room.settings.maxPlayers).slice(0, 50).map((room) => ({ id: room.id, hostName: room.seats.find((seat) => seat.userId === room.hostId)?.name ?? 'Host', mapName: room.map.name, players: room.seats.length, maxPlayers: room.settings.maxPlayers }));

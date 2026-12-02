@@ -1,4 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["bom1"]
+  "regions": ["bom1"],
+  "rewrites": [{ "source": "/join/:code", "destination": "/index.html" }],
+  "headers": [{ "source": "/join/:code", "headers": [{ "key": "Referrer-Policy", "value": "no-referrer" }] }]
 }

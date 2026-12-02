@@ -3,11 +3,21 @@ import { classicMap, upgradeLegacyMap } from './classic-map';
 
 function oldWorldMap() {
   const map = structuredClone(classicMap);
+  const originalCardText: Record<string, string> = {
+    'chance/back': 'Take a detour. Move back three spaces.',
+    'community/release': 'Keep this card to leave jail free.',
+    'community/fund': 'A community fund matures. Collect $100.',
+    'community/doctor': 'Pay a $50 bill.',
+  };
   map.theme = { board: '#0c0c0c', accent: '#bea98e' };
   map.spaces = map.spaces.map((space) => space.type === 'card'
     ? { ...space, name: space.deckId === 'chance' ? 'Opportunity' : 'Community' }
     : space);
-  map.decks = map.decks.map((deck) => ({ ...deck, name: deck.id === 'chance' ? 'Opportunity' : 'Community' }));
+  map.decks = map.decks.map((deck) => ({
+    ...deck,
+    name: deck.id === 'chance' ? 'Opportunity' : 'Community',
+    cards: deck.cards.map((card) => ({ ...card, text: originalCardText[`${deck.id}/${card.id}`] ?? card.text })),
+  }));
   return map;
 }
 

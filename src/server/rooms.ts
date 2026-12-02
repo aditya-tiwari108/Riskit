@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { parseMap } from '../game/map-schema.ts';
 import { validateMap } from '../game/validate-map.ts';
 import type { BoardMap, GameSettings } from '../game/types';
-import { newGame, type GameState } from '../game/turns.ts';
+import { newGame, secureRandomInt, type GameState } from '../game/turns.ts';
+import { newRoomCode, normalizeRoomCode } from '../game/room-code.ts';
 import { advanceBots, applyCommand, publicGameState } from './commands.ts';
 
 export type Seat = { id: string; userId: string | null; name: string; isBot: boolean };
@@ -27,8 +28,16 @@ const settingsSchema = z.strictObject({
 });
 const nicknameSchema = z.string().trim().min(1).max(30);
 const requestIdSchema = z.string().uuid();
-const token = () => { const bytes = crypto.getRandomValues(new Uint8Array(12)); return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(''); };
 async function hash(value: string) { const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)); return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(''); }
+
+// Derive a UUIDv8 so code lookup uses the existing room primary key.
+async function idFromCode(code: string): Promise<string> {
+  const digest = await hash(`riskit:room:${code}`);
+  const variant = (8 | (parseInt(digest[16], 16) & 3)).toString(16);
+  return `${digest.slice(0, 8)}-${digest.slice(8, 12)}-8${digest.slice(13, 16)}-${variant}${digest.slice(17, 20)}-${digest.slice(20, 32)}`;
+}
+
+export class RoomIdConflict extends Error {}
 function requireMember(room: StoredRoom | null, userId: string): { room: StoredRoom; seat: Seat } {
   const seat = room?.seats.find((item) => item.userId === userId && !item.isBot);
   if (!room || !seat) throw new Error('Room not found or access denied.');
@@ -42,16 +51,34 @@ export async function createRoom(store: RoomStore, userId: string, input: { name
   const name = nicknameSchema.parse(input.name); const settings = settingsSchema.parse(input.settings);
   const map = parseMap(input.map);
   if (!map || validateMap(map).length) throw new Error('The selected map is not valid.');
-  const secret = token(); const id = crypto.randomUUID();
-  const room: StoredRoom = { id, hostId: userId, inviteHash: await hash(secret), settings, map, status: 'lobby', seats: [{ id: crypto.randomUUID(), userId, name, isBot: false }], state: null, version: 0 };
-  await store.create(room);
-  return { room: safeRoom(room, userId), inviteSecret: secret };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const code = newRoomCode(secureRandomInt);
+    const [id, inviteHash] = await Promise.all([idFromCode(code), hash(`riskit:invite:${code}`)]);
+    const room: StoredRoom = { id, hostId: userId, inviteHash, settings, map, status: 'lobby', seats: [{ id: crypto.randomUUID(), userId, name, isBot: false }], state: null, version: 0 };
+    try {
+      await store.create(room);
+      return { room: safeRoom(room, userId), inviteSecret: code };
+    } catch (error) {
+      if (!(error instanceof RoomIdConflict)) throw error;
+    }
+  }
+  throw new Error('Could not reserve a room code. Try again.');
+}
+
+export async function joinRoomByCode(store: RoomStore, userId: string, input: string, name: unknown) {
+  const code = normalizeRoomCode(input);
+  if (!code) throw new Error('Invalid room code.');
+  const [id, inviteHash] = await Promise.all([idFromCode(code), hash(`riskit:invite:${code}`)]);
+  const room = await store.join(id, userId, nicknameSchema.parse(name), inviteHash);
+  requireMember(room, userId);
+  return safeRoom(room, userId);
 }
 
 export async function joinRoom(store: RoomStore, userId: string, id: string, name: unknown, secret: string | null) {
   const cleaned = nicknameSchema.parse(name);
-  if (secret !== null && !/^(?:[a-f0-9]{24}|[a-f0-9]{48})$/.test(secret)) throw new Error('Invalid invitation.');
-  const room = await store.join(id, userId, cleaned, secret ? await hash(secret) : null);
+  const code = secret && normalizeRoomCode(secret);
+  if (secret !== null && !code && !/^(?:[a-f0-9]{24}|[a-f0-9]{48})$/.test(secret)) throw new Error('Invalid invitation.');
+  const room = await store.join(id, userId, cleaned, secret ? await hash(code ? `riskit:invite:${code}` : secret) : null);
   requireMember(room, userId);
   return safeRoom(room, userId);
 }

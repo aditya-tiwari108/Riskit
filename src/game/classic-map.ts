@@ -6,7 +6,7 @@ const station = (id: string, name: string): Space => ({ id, type: 'station', nam
 const card = (id: string, deckId: string): Space => ({ id, type: 'card', name: deckId === 'chance' ? 'Surprise' : 'Treasure', deckId });
 
 /** A world tour with classic property economics. */
-export const classicMap: BoardMap = {
+const previousClassicMap: BoardMap = {
   version: 1,
   name: 'The Grand Tour',
   description: 'Travel the world and build your property empire.',
@@ -105,6 +105,21 @@ export const classicMap: BoardMap = {
   ],
 };
 
+// Keep these outcomes aligned with the classic board behavior seen in play.
+export const classicMap: BoardMap = {
+  ...previousClassicMap,
+  decks: previousClassicMap.decks.map((deck) => ({
+    ...deck,
+    cards: deck.cards.map((card) => {
+      if (deck.id === 'chance' && card.id === 'back') return { ...card, text: 'Move back 3 spaces.' };
+      if (deck.id === 'community' && card.id === 'release') return { ...card, text: 'You received a Pardon card. Keep it to leave jail free.' };
+      if (deck.id === 'community' && card.id === 'fund') return { ...card, text: 'Your sibling sends you $100.' };
+      if (deck.id === 'community' && card.id === 'doctor') return { ...card, text: 'You run out of fuel. Pay $50.' };
+      return card;
+    }),
+  })),
+};
+
 // Preserve edits while updating the old bundled city map only when its space names remain untouched.
 const legacyPlaces: Record<string, string> = {
   'Cobbler Lane': 'Salvador',
@@ -147,7 +162,7 @@ const legacySets: Record<string, string> = {
 export function upgradeLegacyMap(map: BoardMap): BoardMap {
   // Refresh the old bundled world map only when it is completely unmodified.
   // Custom maps, including intentionally removed flags, are kept as they are.
-  const previousWorld = structuredClone(classicMap);
+  const previousWorld = structuredClone(previousClassicMap);
   previousWorld.theme = { board: '#0c0c0c', accent: '#bea98e' };
   previousWorld.spaces = previousWorld.spaces.map((space) => space.type === 'card'
     ? { ...space, name: space.deckId === 'chance' ? 'Opportunity' : 'Community' }
@@ -155,10 +170,11 @@ export function upgradeLegacyMap(map: BoardMap): BoardMap {
   previousWorld.decks = previousWorld.decks.map((deck) => ({ ...deck, name: deck.id === 'chance' ? 'Opportunity' : 'Community' }));
   const canonical = (value: unknown) => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
     ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
-  const previousSlate = structuredClone(classicMap);
+  if (canonical(map) === canonical(previousClassicMap)) return structuredClone(classicMap);
+  const previousSlate = structuredClone(previousClassicMap);
   previousSlate.theme = { board: '#172326', accent: '#ebd3a2' };
   if (canonical(map) === canonical(previousSlate)) return structuredClone(classicMap);
-  const previousBlue = structuredClone(classicMap);
+  const previousBlue = structuredClone(previousClassicMap);
   previousBlue.theme = { board: '#121820', accent: '#8fb9e5' };
   if (canonical(map) === canonical(previousBlue)) return structuredClone(classicMap);
   if (canonical(map) === canonical(previousWorld)) return structuredClone(classicMap);
