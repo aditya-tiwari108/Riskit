@@ -118,3 +118,39 @@ body{background:var(--page);color:var(--ink)}
 @keyframes cash-rise{0%{opacity:0;transform:translateY(4px)}15%{opacity:1}70%{opacity:1}100%{opacity:0;transform:translateY(-25px)}}
 @media(prefers-reduced-motion:reduce){.cash-impact{animation:none;background:var(--cash-flash)}.cash-impact>span{animation:none;transform:translateY(-12px)}}
 @media(max-width:600px){.trade-dialog{width:100%;max-width:none;max-height:90dvh;margin:auto 0 0;border-radius:14px 14px 0 0}.trade-columns{grid-template-columns:1fr;gap:10px}.game-center p{font-size:clamp(10px,1.8cqw,14px)}.center-log{font-size:clamp(8px,1.25cqw,11px)}}
+
+/* Keep the dice and controls anchored when a new result enters the move log. */
+.game-center {
+  display: grid;
+  grid-template-rows: minmax(48px, 12cqw) minmax(66px, auto) clamp(44px, 11cqw, 112px);
+  justify-content: stretch;
+  gap: clamp(4px, 1.1cqw, 12px);
+  width: min(82%, 54cqw);
+  min-width: 0;
+  padding-block: 6px;
+}
+.game-center .center-dice { margin: 0 auto; align-items: center; gap: clamp(12px, 3cqw, 30px); }
+.game-center .die-scene { --die-size: clamp(32px, 8.6cqw, 89px); }
+.game-center .die-cube { transition-duration: .15s; }
+.game-center .die-cube.rolling { animation-duration: .43s; }
+.game-center .die-scene:nth-child(2) .die-cube.rolling { animation-duration: .49s; }
+.game-center .turn-actions {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  margin: 0;
+  min-height: clamp(66px, 9cqw, 102px);
+}
+.game-center .turn-actions p { margin: 0 0 5px; overflow-wrap: anywhere; }
+.turn-status, .turn-deed { display: flex; align-items: center; justify-content: center; gap: .5em; }
+.turn-marker { width: .66em; height: .66em; flex: none; border-radius: 50%; box-shadow: inset 0 1px 3px #fff7; }
+.game-center .turn-deed .flag-badge { position: static; margin: 0; flex: none; width: 1.05em; height: 1.05em; }
+.game-center .turn-actions .primary { min-width: 8em; font-variant-numeric: tabular-nums; }
+.game-center .turn-actions .turn-hint { font-size: .78em; color: color-mix(in srgb, var(--board-text) 76%, transparent); margin: 4px 0 0; }
+.center-log { margin: 0; align-self: start; width: 100%; max-height: 100%; font-size: clamp(8px, 1.35cqw, 15px); opacity: 1; overflow-wrap: anywhere; }
+.center-log > div { opacity: .55; }
+.center-log > div:first-child { font-size: 1.08em; }
+.center-log > div:nth-child(2) { opacity: .72; }
+@media (prefers-reduced-motion: reduce) {
+  .game-center .die-cube { transition-duration: 0s; }
+}

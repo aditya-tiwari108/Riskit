@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { classicMap } from './classic-map';
 import { defaultSettings } from './types';
 import { stepBot } from './bot';
+import { applyCommand } from '../server/commands';
 import { auctionAction, buyProperty, declareBankruptcy, declineProperty, drawCard, endTurn, newGame, proposeTrade, respondToTrade, reviewTrade, roll, settleDebt, useJailCard } from './turns';
 
 const fresh = () => newGame(classicMap, { ...defaultSettings, randomizeOrder: false }, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]);
@@ -75,6 +76,18 @@ describe('turn foundations', () => {
   it('rejects rolls from the wrong player and invalid dice', () => {
     expect(() => roll(fresh(), 'b', [1, 2])).toThrow();
     expect(() => roll(fresh(), 'a', [0, 7])).toThrow();
+  });
+  it('takes a bonus roll directly from the end phase and keeps normal turns gated', () => {
+    const initial = fresh();
+    initial.players[0].position = 1;
+    const bought = buyProperty(roll(initial, 'a', [1, 1]), 'a');
+    expect(bought.phase).toBe('end');
+    expect(() => applyCommand(bought, 'b', { type: 'roll' }, () => 0)).toThrow();
+    const next = applyCommand(bought, 'a', { type: 'roll' }, () => 0);
+    expect(next.players[0].position).toBe(5);
+    expect(next.doubles).toBe(2);
+    const normal = buyProperty(roll(fresh(), 'a', [1, 2]), 'a');
+    expect(() => applyCommand(normal, 'a', { type: 'roll' }, () => 0)).toThrow();
   });
   it('holds a jail card outside the deck until it is used', () => {
     const game = fresh();

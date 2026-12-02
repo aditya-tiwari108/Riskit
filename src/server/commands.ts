@@ -22,7 +22,10 @@ export function applyCommand(state: GameState, actor: string, input: unknown, ra
   if (!player || player.isBot || player.bankrupt) throw new Error('Player is not allowed to act.');
   const command = commandSchema.parse(input);
   switch (command.type) {
-    case 'roll': return roll(state, actor, [randomInt(6) + 1, randomInt(6) + 1]);
+    case 'roll': {
+      const ready = state.phase === 'end' && state.doubles > 0 && !player.inJail ? endTurn(state, actor) : state;
+      return roll(ready, actor, [randomInt(6) + 1, randomInt(6) + 1]);
+    }
     case 'buy': return buyProperty(state, actor);
     case 'decline': return declineProperty(state, actor);
     case 'end': return endTurn(state, actor);
