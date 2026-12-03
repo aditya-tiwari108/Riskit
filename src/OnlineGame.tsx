@@ -78,15 +78,77 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const refresh = useCallback(async () => {
     try {
       const latest = await roomRequest<RoomView>({ type: 'get', roomId: initialRoom.id });
-      setRoom((current) => latest.version >= current.version ? latest : current);
+      setRoom((current) => latest.version > current.version ? latest : current);
       setConnectionError(false);
     } catch { setConnectionError(true); }
   }, [initialRoom.id]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => { void refresh(); }, 5000);
-    const channel = supabase?.channel(`riskit-room-${initialRoom.id}`).on('postgres_changes', { event: '*', schema: 'public', table: 'riskit_updates', filter: `room_id=eq.${initialRoom.id}` }, () => { void refresh(); }).subscribe();
-    return () => { window.clearInterval(timer); if (channel) void supabase?.removeChannel(channel); };
+    const roomId = initialRoom.id;
+    let disposed = false;
+    let timer: number | undefined;
+    let checking = false;
+    let fetchingVersion = -1;
+    let lastNotification = -Infinity;
+
+    async function refreshVersion(version: number) {
+      if (disposed || version <= latestRoom.current.version || version <= fetchingVersion) return;
+      fetchingVersion = version;
+      try { await refresh(); }
+      finally { if (version === fetchingVersion) fetchingVersion = -1; }
+    }
+
+    // Recover missed WebSocket messages with a one-row version check.
+    async function checkVersion() {
+      if (checking || disposed) return;
+      checking = true;
+      try {
+        if (!supabase) {
+          await refresh();
+          return;
+        }
+        const { data, error } = await supabase.from('riskit_updates').select('version')
+          .eq('room_id', roomId).abortSignal(AbortSignal.timeout(3000)).maybeSingle();
+        if (disposed) return;
+        if (error || !data) await refresh();
+        else if (data.version > latestRoom.current.version) await refreshVersion(data.version);
+        else setConnectionError(false);
+      } catch {
+        if (!disposed) await refresh();
+      } finally {
+        checking = false;
+      }
+    }
+
+    function scheduleCheck() {
+      if (disposed) return;
+      const delay = performance.now() - lastNotification < 2000 ? 2000 : 1080;
+      timer = window.setTimeout(async () => {
+        await checkVersion();
+        scheduleCheck();
+      }, delay);
+    }
+
+    const channel = supabase?.channel(`riskit-room-${roomId}`, { config: { postgres_changes_options: { wait: true } } })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'riskit_updates', filter: `room_id=eq.${roomId}` }, (event) => {
+        lastNotification = performance.now();
+        void refreshVersion(event.new.version);
+      }).subscribe((status) => {
+        if (status === 'SUBSCRIBED') void checkVersion();
+        else lastNotification = -Infinity;
+      });
+    const onVisible = () => { if (!document.hidden) void checkVersion(); };
+    window.addEventListener('online', checkVersion);
+    document.addEventListener('visibilitychange', onVisible);
+    scheduleCheck();
+
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      window.removeEventListener('online', checkVersion);
+      document.removeEventListener('visibilitychange', onVisible);
+      if (channel) void supabase?.removeChannel(channel);
+    };
   }, [initialRoom.id, refresh]);
   useEffect(() => {
     document.addEventListener('pointerdown', unlockSound, { passive: true });
