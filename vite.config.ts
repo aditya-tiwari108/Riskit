@@ -1,5 +1,7 @@
 import { defineConfig } from 'vite';
 import { MemoryRoomStore } from './src/server/memory-store';
+import { memoryMaps } from './src/server/memory-maps.ts';
+import { handleMapRequest, mapRequestSchema } from './src/server/map-library.ts';
 import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, leaveLobby, listPublicRooms, removeBot, selectToken, sendChat, startRoom, updateLobby } from './src/server/rooms';
 
 // This opt-in development middleware is never part of the production application.
@@ -12,6 +14,7 @@ export default defineConfig({
     configureServer(server) {
       if (process.env.RISKIT_LOCAL_DEMO !== '1') return;
       const store = new MemoryRoomStore();
+      const maps = memoryMaps();
       server.middlewares.use('/api/room', async (request, response) => {
         if (request.method !== 'POST') { response.statusCode = 405; response.end(); return; }
         const user = request.headers['x-riskit-demo-user'];
@@ -21,6 +24,8 @@ export default defineConfig({
         try {
           const body = JSON.parse(raw); let result: unknown;
           switch (body.type) {
+            case 'list-maps': case 'get-map': case 'publish-map': case 'unpublish-map':
+              result = await handleMapRequest(maps, user, mapRequestSchema.parse(body)); break;
             case 'create': result = await createRoom(store, user, body); break;
             case 'join': result = await joinRoom(store, user, body.roomId, body.name, body.secret); break;
             case 'join-code': result = await joinRoomByCode(store, user, body.code, body.name); break;

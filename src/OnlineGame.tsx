@@ -14,8 +14,8 @@ import { diceFlightDuration } from './game/dice';
 import { CardEmblem, deckStyle } from './CardEmblem';
 import { tokenColors, tokens, type TokenId } from './game/tokens';
 import type { BoardMap, Space } from './game/types';
-import { boardTextColor } from './board-color';
-import { cardPath, newLogEntries, readRoll, rollPath, slideDuration, slideKeyframes } from './game/visual-motion';
+import { boardBackground, boardTextColor } from './board-color';
+import { cardPath, jailPath, newLogEntries, readRoll, rollPath, slideDuration, slideKeyframes } from './game/visual-motion';
 import { previewMortgage } from './client/optimistic';
 import { playSound, setSoundEnabled, unlockSound } from './client/sound';
 import { mentionsPlayer, outcomeCue } from './client/game-cues';
@@ -344,24 +344,25 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       setVisibleCash(Object.fromEntries(game.players.map((player) => [player.id, old?.players.find((item) => item.id === player.id)?.cash ?? room.settings.startingCash])));
     }
     const movements: Movement[] = [];
+    const boardSize = room.map.spaces.length;
+    const jailCorner = room.map.spaces.findIndex((space) => space.type === 'go-to-jail');
     for (const player of game.players) {
       const from = old?.players.find((item) => item.id === player.id)?.position ?? visualPositionsRef.current[player.id] ?? player.position;
-      if (from === player.position) continue;
-      let path: number[] = [];
       const roll = rolls.find((entry) => entry.player === player.name && !entry.utility);
-      const jailed = newLog.includes(`${player.name} went to jail.`);
-      if (roll && !reduced) {
-        const { dice } = roll;
-        const landing = (from + dice[0] + dice[1]) % room.map.spaces.length;
-        if (jailed && room.map.spaces[landing].type === 'go-to-jail' && newLog.includes(`${player.name} landed on ${room.map.spaces[landing].name}.`)) {
-          movements.push({ id: player.id, path: rollPath(from, landing, dice, room.map.spaces.length), teleport: false });
-        } else if (!jailed) {
-          path = rollPath(from, player.position, dice, room.map.spaces.length);
-        }
-      } else if (!reduced && card && draw?.playerId === player.id && !jailed) {
-        path = cardPath(from, player.position, room.map.spaces.length, card.effect);
+      const effect = draw?.playerId === player.id ? card?.effect : undefined;
+      const jailed = player.inJail && newLog.includes(`${player.name} went to jail.`);
+      const landsOnCorner = jailed && jailCorner >= 0 && newLog.includes(`${player.name} landed on ${room.map.spaces[jailCorner].name}.`);
+      if (from === player.position && !landsOnCorner) continue;
+      const landing = landsOnCorner ? jailCorner : player.position;
+      let path = !jailed || landsOnCorner
+        ? roll ? rollPath(from, landing, roll.dice, boardSize) : effect ? cardPath(from, landing, boardSize, effect) : []
+        : [];
+      if (jailed) {
+        if (path.length) movements.push({ id: player.id, path: reduced ? [landing] : path, teleport: reduced });
+        path = jailPath(path.length ? landing : from, player.position, boardSize);
       }
-      movements.push({ id: player.id, path: path.length ? path : [player.position], teleport: !path.length });
+      const teleport = reduced || !path.length;
+      movements.push({ id: player.id, path: teleport ? [player.position] : path, teleport });
     }
     const changes = game.players.flatMap((player) => {
       const before = old?.players.find((item) => item.id === player.id)?.cash ?? room.settings.startingCash;
@@ -492,10 +493,10 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
           </div>
         </section>
         <LobbySettings settings={room.settings} map={room.map} savedMap={savedMap} host={host} busy={busy} playerCount={room.seats.length}
-          onChange={(settings, map) => void send({ type: 'update-lobby', version: room.version, settings, map })} onEditMap={() => onEditMap(room)} />
+          onChange={(settings, map) => send({ type: 'update-lobby', version: room.version, settings, map })} onEditMap={() => onEditMap(room)} />
       </div>
     </div>}
-    {game && <div className="game-layout"><div className="room-left">{sharePanel}<RoomChat room={room} send={sendMessage} controls={roomControls} /></div><div className="board-column"><div className="game-board" style={{ background: room.map.theme.board, "--board-text": boardTextColor(room.map.theme.board) } as React.CSSProperties}>{room.map.spaces.map((item, index) => {
+    {game && <div className="game-layout"><div className="room-left">{sharePanel}<RoomChat room={room} send={sendMessage} controls={roomControls} /></div><div className="board-column"><div className="game-board" style={{ background: boardBackground(room.map.theme.board), "--board-text": boardTextColor(room.map.theme.board) } as React.CSSProperties}>{room.map.spaces.map((item, index) => {
       const set = item.type === 'property' ? room.map.sets.find((group) => group.id === item.setId) : undefined;
       const occupants = game.players.filter((player) => !player.bankrupt && (visualPositions[player.id] ?? player.position) === index);
       const ownerId = game.holdings[item.id]?.owner; const ownerIndex = game.players.findIndex((player) => player.id === ownerId);

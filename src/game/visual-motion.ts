@@ -22,6 +22,14 @@ export function cardPath(from: number, to: number, boardSize: number, effect: { 
   return Array.from({ length: steps }, (_, index) => (from + direction * (index + 1) + boardSize) % boardSize);
 }
 
+/** A jail transfer follows the shorter route along the board, with ties going forward. */
+export function jailPath(from: number, jail: number, boardSize: number): number[] {
+  const forward = (jail - from + boardSize) % boardSize;
+  const backward = (from - jail + boardSize) % boardSize;
+  const direction = forward <= backward ? 1 : -1;
+  return Array.from({ length: Math.min(forward, backward) }, (_, index) => (from + direction * (index + 1) + boardSize) % boardSize);
+}
+
 /** Build a continuous slide through board-space centers at a constant speed. */
 export function slideKeyframes(points: Array<{ x: number; y: number }>): Keyframe[] {
   if (points.length < 2) return [];

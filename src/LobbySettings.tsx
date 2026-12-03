@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { UsersRound, KeyRound, Bot, Coins, Palmtree, Gavel, LockKeyhole, HandCoins, House, Shuffle, WalletCards, MapPinned, type LucideIcon } from 'lucide-react';
 import type { BoardMap, GameSettings } from './game/types';
-import { classicMap } from './game/classic-map';
+import { validateMap } from './game/validate-map';
+import { MapLibrary } from './MapLibrary';
 
 type Props = {
   settings: GameSettings;
@@ -9,7 +11,7 @@ type Props = {
   host: boolean;
   busy: boolean;
   playerCount: number;
-  onChange: (settings: GameSettings, map: BoardMap) => void;
+  onChange: (settings: GameSettings, map: BoardMap) => Promise<boolean>;
   onEditMap: () => void;
 };
 
@@ -29,11 +31,14 @@ const rules: Array<{ key: keyof GameSettings; title: string; description: string
 
 export function LobbySettings({ settings, map, savedMap, host, busy, playerCount, onChange, onEditMap }: Props) {
   const disabled = !host || busy;
+  const [library, setLibrary] = useState(false);
+  const canUseSaved = host && canonical(map) !== canonical(savedMap) && validateMap(savedMap).length === 0;
   return <section className="panel lobby-settings" aria-label="Game settings">
     <div className="lobby-settings-heading"><div><span className="section-number">THE RULES</span><h2>Game settings</h2></div><span>{host ? 'Host controls' : 'Set by host'}</span></div>
     <div className="lobby-setting"><UsersRound className="setting-icon" size={18} aria-hidden="true" /><div className="setting-copy"><strong>Maximum players</strong><small>Seats available at the table.</small></div><select aria-label="Maximum players" value={settings.maxPlayers} disabled={disabled} onChange={(event) => onChange({ ...settings, maxPlayers: Number(event.target.value) }, map)}>{[2, 3, 4, 5, 6, 7, 8].map((number) => <option key={number} disabled={number < playerCount} value={number}>{number}</option>)}</select></div>
     {rules.slice(0, 2).map((rule) => <Rule key={rule.key} title={rule.title} description={rule.description} icon={rule.icon} checked={Boolean(settings[rule.key])} disabled={disabled} onChange={(checked) => onChange({ ...settings, [rule.key]: checked }, map)} />)}
-    <div className="lobby-setting lobby-map"><MapPinned className="setting-icon" size={18} aria-hidden="true" /><div className="setting-copy"><strong>Board map</strong><small>{map.name}</small></div>{host && <div><button className="text-button" disabled={busy} onClick={onEditMap}>Edit map</button>{canonical(map) !== canonical(savedMap) && <button className="text-button" disabled={busy} onClick={() => onChange(settings, savedMap)}>Use saved map</button>}{canonical(map) !== canonical(classicMap) && <button className="text-button" disabled={busy} onClick={() => onChange(settings, classicMap)}>Use world map</button>}</div>}</div>
+    <div className="lobby-setting lobby-map"><MapPinned className="setting-icon" size={18} aria-hidden="true" /><div className="setting-copy"><strong>Board map</strong><small>{map.name}</small></div>{host && <div><button className="text-button" disabled={busy} onClick={() => setLibrary(true)}>Browse maps</button><button className="text-button" disabled={busy} onClick={onEditMap}>Edit map</button>{canUseSaved && <button className="text-button" disabled={busy} onClick={() => void onChange(settings, savedMap)}>Use saved map</button>}</div>}</div>
+    {host && library && <MapLibrary useLabel="Use in room" onClose={() => setLibrary(false)} onUse={(next) => onChange(settings, next)} />}
     <div className="lobby-rules-title">Gameplay rules</div>
     {rules.slice(2).map((rule) => <Rule key={rule.key} title={rule.title} description={rule.description} icon={rule.icon} checked={Boolean(settings[rule.key])} disabled={disabled} onChange={(checked) => onChange({ ...settings, [rule.key]: checked }, map)} />)}
     <div className="lobby-setting"><WalletCards className="setting-icon" size={18} aria-hidden="true" /><div className="setting-copy"><strong>Starting cash</strong><small>Each player starts with this amount.</small></div><select aria-label="Starting cash" value={settings.startingCash} disabled={disabled} onChange={(event) => onChange({ ...settings, startingCash: Number(event.target.value) }, map)}>{[500, 1000, 1500, 2000, 2500, 3000].map((amount) => <option key={amount} value={amount}>${amount}</option>)}</select></div>

@@ -3,12 +3,12 @@ const clips = {
   chatIn: 'chat-in', chatMention: 'chat-mention', chatOut: 'chat-out',
   tradeOffer: 'trade-offer', tradeOfferOther: 'trade-offer-other',
   tradeAccept: 'trade-accept', tradeDecline: 'trade-decline',
-  purchase: 'purchase', jailRelease: 'jail-release', build: 'build', sellBuilding: 'sell-building',
+  purchase: 'purchase', jail: 'jail-entry', jailRelease: 'jail-release', build: 'build', sellBuilding: 'sell-building',
   rent: 'payment', tax: 'payment', income: 'earnings', card: 'card',
   win: 'win', loss: 'loss', bid: 'bid', mortgage: 'mortgage', unmortgage: 'unmortgage',
 } as const;
 
-export type Sound = keyof typeof clips | 'move' | 'land' | 'jail';
+export type Sound = keyof typeof clips | 'move' | 'land';
 type Clip = typeof clips[keyof typeof clips];
 const volume = .52;
 const buffers = new Map<Clip, Promise<AudioBuffer | undefined>>();
@@ -48,7 +48,7 @@ export function unlockSound() {
       output = audio.createGain();
       output.gain.value = volume;
       output.connect(audio.destination);
-      for (const clip of ['dice', 'start', 'turn', 'purchase', 'payment', 'earnings'] as const) {
+      for (const clip of ['dice', 'start', 'turn', 'purchase', 'payment', 'earnings', 'jail-entry'] as const) {
         void loadClip(audio, clip);
       }
     }
@@ -67,8 +67,8 @@ export function setSoundEnabled(next: boolean) {
   else for (const source of playing) source.stop();
 }
 
-// The pack has no movement, landing, or jail-entry sample.
-const taps = { move: [750, .13], land: [490, .22], jail: [235, .28] } as const;
+// The pack has no movement or landing sample.
+const taps = { move: [750, .13], land: [490, .22] } as const;
 function playTap(context: AudioContext, destination: AudioNode, at: number, pitch: number, strength: number) {
   const duration = .075;
   if (!noise) {
@@ -98,7 +98,7 @@ export function playSound(kind: Sound, delay = 0) {
   if (!soundEnabled() || !context || !destination || (context.state !== 'running' && !resuming)) return;
   const scheduledAt = context.currentTime + delay;
   const revision = muteRevision;
-  if (kind === 'move' || kind === 'land' || kind === 'jail') {
+  if (kind === 'move' || kind === 'land') {
     const [pitch, strength] = taps[kind];
     try { playTap(context, destination, scheduledAt, pitch, strength); } catch { /* Audio is optional. */ }
     return;

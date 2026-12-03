@@ -1,3 +1,7 @@
+export function boardBackground(hex: string): string {
+  return hex.toLowerCase() === '#15101f' ? 'var(--table, #15101f)' : hex;
+}
+
 /** Choose readable foreground text for a user-selected solid board color. */
 export function boardTextColor(hex: string): string {
   const values = [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255).map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);

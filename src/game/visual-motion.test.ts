@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardPath, newLogEntries, readRoll, rollPath, slideKeyframes } from './visual-motion';
+import { cardPath, jailPath, newLogEntries, readRoll, rollPath, slideKeyframes } from './visual-motion';
 
 it('slides around a board corner without crossing the center', () => {
   const path = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 10 }];
@@ -22,6 +22,19 @@ describe('visual movement', () => {
   it('detects new events when the server truncates the log', () => {
     expect(newLogEntries(['a', 'b', 'c'], ['b', 'c', 'd'])).toEqual(['d']);
     expect(newLogEntries(['a', 'b'], ['a', 'b'])).toEqual([]);
+  });
+
+  it('follows the perimeter through Start on a corner-to-jail transfer', () => {
+    const path = jailPath(30, 10, 40);
+    expect(path).toHaveLength(20);
+    expect(path.slice(8, 11)).toEqual([39, 0, 1]);
+    expect(path.at(-1)).toBe(10);
+  });
+
+  it('takes the short route when a card sends a player to jail', () => {
+    expect(jailPath(17, 10, 40)).toEqual([16, 15, 14, 13, 12, 11, 10]);
+    expect(jailPath(7, 10, 40)).toEqual([8, 9, 10]);
+    expect(jailPath(10, 10, 40)).toEqual([]);
   });
 
   it('follows card movement in the right direction without inventing jail jumps', () => {

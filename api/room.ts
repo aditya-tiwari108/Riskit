@@ -2,9 +2,12 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, leaveLobby, listPublicRooms, removeBot, selectToken, sendChat, startRoom, updateLobby } from '../src/server/rooms.ts';
 import { SupabaseRoomStore } from '../src/server/supabase-store.ts';
+import { handleMapRequest, mapRequests } from '../src/server/map-library.ts';
+import { supabaseMaps } from '../src/server/supabase-maps.ts';
 
 const uuid = z.string().uuid();
 const bodySchema = z.discriminatedUnion('type', [
+  ...mapRequests,
   z.strictObject({ type: z.literal('create'), name: z.string(), map: z.unknown(), settings: z.unknown() }),
   z.strictObject({ type: z.literal('join'), roomId: uuid, name: z.string(), secret: z.string().nullable() }),
   z.strictObject({ type: z.literal('join-code'), code: z.string().max(16), name: z.string() }),
@@ -42,6 +45,8 @@ export default {
     const store = new SupabaseRoomStore(db); const user = data.user.id;
     try {
       switch (payload.type) {
+        case 'list-maps': case 'get-map': case 'publish-map': case 'unpublish-map':
+          return json(await handleMapRequest(supabaseMaps(db), user, payload));
         case 'create': return json(await createRoom(store, user, payload));
         case 'join': return json(await joinRoom(store, user, payload.roomId, payload.name, payload.secret));
         case 'join-code': return json(await joinRoomByCode(store, user, payload.code, payload.name));
