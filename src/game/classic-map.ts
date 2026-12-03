@@ -1,4 +1,4 @@
-import type { BoardMap, Space } from './types';
+import { incomeTaxRate, type BoardMap, type Space } from './types';
 
 const setFlags: Record<string, string> = { umber: 'BR', sky: 'IL', rose: 'IT', orange: 'DE', red: 'CN', yellow: 'FR', green: 'GB', blue: 'US' };
 const property = (id: string, name: string, setId: string, price: number, rent: [number, number, number, number, number, number]): Space => ({ id, type: 'property', name, setId, price, rent, flag: setFlags[setId] });
@@ -119,7 +119,16 @@ const previousCardCopy: BoardMap = {
     }),
   })),
 };
-export const classicMap = previousClassicMap;
+export const classicMap: BoardMap = {
+  ...previousClassicMap,
+  description: 'A classic 40-space board with city sets from eight countries.',
+  spaces: previousClassicMap.spaces.map((space) => {
+    if (space.type === 'jail') return { ...space, name: 'Jail' };
+    if (space.type !== 'tax' || space.id !== 'income-tax') return space;
+    const { amount: _amount, ...tax } = space;
+    return { ...tax, cashRate: incomeTaxRate };
+  }),
+};
 
 // Preserve edits while updating the old bundled city map only when its space names remain untouched.
 const legacyPlaces: Record<string, string> = {

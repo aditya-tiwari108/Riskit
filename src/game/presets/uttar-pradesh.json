@@ -1,10 +1,11 @@
 {
   "version": 1,
   "name": "Uttar Pradesh",
-  "description": "Explore Uttar Pradesh through sets of neighboring districts. Each district in a set borders the next one.",
+  "description": "Neighboring districts make up each property set.",
   "theme": {
     "board": "#221b1d",
-    "accent": "#f2b777"
+    "accent": "#f2b777",
+    "showPropertySets": true
   },
   "startCash": 1500,
   "salary": 200,
@@ -106,7 +107,10 @@
       "id": "income-tax",
       "type": "tax",
       "name": "Income tax",
-      "amount": 200
+      "cashRate": [
+        10,
+        15
+      ]
     },
     {
       "id": "west-station",
@@ -171,7 +175,7 @@
     {
       "id": "jail",
       "type": "jail",
-      "name": "Jail / visiting"
+      "name": "Jail"
     },
     {
       "id": "camellia",

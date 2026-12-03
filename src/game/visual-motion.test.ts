@@ -24,17 +24,18 @@ describe('visual movement', () => {
     expect(newLogEntries(['a', 'b'], ['a', 'b'])).toEqual([]);
   });
 
-  it('follows the perimeter through Start on a corner-to-jail transfer', () => {
-    const path = jailPath(30, 10, 40);
+  it('returns along the perimeter to jail without wrapping past Start', () => {
+    const path = jailPath(30, 10);
     expect(path).toHaveLength(20);
-    expect(path.slice(8, 11)).toEqual([39, 0, 1]);
+    expect(path.slice(0, 3)).toEqual([29, 28, 27]);
     expect(path.at(-1)).toBe(10);
+    expect(jailPath(39, 10)).not.toContain(0);
   });
 
-  it('takes the short route when a card sends a player to jail', () => {
-    expect(jailPath(17, 10, 40)).toEqual([16, 15, 14, 13, 12, 11, 10]);
-    expect(jailPath(7, 10, 40)).toEqual([8, 9, 10]);
-    expect(jailPath(10, 10, 40)).toEqual([]);
+  it('reaches jail directly from either side', () => {
+    expect(jailPath(17, 10)).toEqual([16, 15, 14, 13, 12, 11, 10]);
+    expect(jailPath(7, 10)).toEqual([8, 9, 10]);
+    expect(jailPath(10, 10)).toEqual([]);
   });
 
   it('follows card movement in the right direction without inventing jail jumps', () => {

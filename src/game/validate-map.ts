@@ -38,7 +38,8 @@ export function validateMap(map: BoardMap): string[] {
     if ((space.type === 'station' || space.type === 'utility') && !money(space.price)) errors.push(`“${space.name}” needs a valid price.`);
     if (space.type === 'station' && space.rents && !space.rents.every(money)) errors.push(`“${space.name}” needs valid station rents.`);
     if (space.type === 'utility' && space.multipliers && !space.multipliers.every(money)) errors.push(`“${space.name}” needs valid utility multipliers.`);
-    if ((space.type === 'tax' || space.type === 'rebate') && !money(space.amount)) errors.push(`“${space.name}” needs a valid ${space.type}.`);
+    if ((space.type === 'rebate' || (space.type === 'tax' && !space.cashRate)) && !money(space.amount)) errors.push(`“${space.name}” needs a valid ${space.type}.`);
+    if (space.type === 'tax' && space.cashRate && (space.cashRate[0] > space.cashRate[1] || space.cashRate.some((rate) => !Number.isInteger(rate) || rate < 0 || rate > 100))) errors.push(`“${space.name}” needs a cash tax range from 0% to 100%.`);
     if (space.type === 'card' && !deckIds.has(space.deckId)) errors.push(`“${space.name}” needs a valid deck.`);
   }
   for (const deck of map.decks) {

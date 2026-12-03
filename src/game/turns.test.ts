@@ -3,9 +3,13 @@ import { classicMap } from './classic-map';
 import { defaultSettings } from './types';
 import { stepBot } from './bot';
 import { applyCommand } from '../server/commands';
-import { auctionAction, buyProperty, declareBankruptcy, declineProperty, drawCard, endTurn, newGame, proposeTrade, respondToTrade, reviewTrade, roll, settleDebt, useJailCard } from './turns';
+import { auctionAction, buyProperty, declareBankruptcy, declineProperty, drawCard, endTurn, newGame, proposeTrade, resolveAuction, respondToTrade, reviewTrade, roll, settleDebt, useJailCard } from './turns';
 
 const fresh = () => newGame(classicMap, { ...defaultSettings, randomizeOrder: false }, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]);
+function landOnFixedTax(game: ReturnType<typeof fresh>) {
+  game.players[0].position = game.map.spaces.findIndex((space) => space.id === 'luxury-tax') - 4;
+  return roll(game, 'a', [1, 3]);
+}
 describe('turn foundations', () => {
   it('shuffles the starting order when selected', () => {
     const game = newGame(classicMap, defaultSettings, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], () => 0);
@@ -35,14 +39,49 @@ describe('turn foundations', () => {
     const landed = roll(fresh(), 'a', [1, 2]);
     expect(declineProperty(landed, 'a').phase).toBe('auction');
   });
-  it('awards an auction to the highest remaining bidder and charges them once', () => {
-    const auction = declineProperty(roll(fresh(), 'a', [1, 2]), 'a');
-    const bid = auctionAction(auction, 'a', 80);
-    expect(() => auctionAction(bid, 'b', 80)).toThrow();
-    const result = auctionAction(bid, 'b', null);
+  it('opens bidding to every seat and settles exactly once at the deadline', () => {
+    const auction = declineProperty(roll(fresh(), 'a', [1, 2]), 'a', 1_000);
+    const opening = auctionAction(auction, 'b', 70, 2_000);
+    expect(() => auctionAction(opening, 'a', 71, 2_000)).toThrow();
+    expect(() => auctionAction(opening, 'a', 1600, 2_000)).toThrow();
+    const bid = auctionAction(opening, 'a', 80, 10_000);
+    expect(bid.players.map((player) => player.cash)).toEqual([1500, 1500]);
+    expect(bid.auction).toMatchObject({ highestBidder: 'a', closesAt: 15_000 });
+    expect(resolveAuction(bid, 14_999)).toBe(bid);
+    expect(() => auctionAction(bid, 'b', 90, 15_000)).toThrow('ended');
+    const result = resolveAuction(bid, 15_000);
     expect(result.phase).toBe('end');
     expect(result.holdings.orchard.owner).toBe('a');
     expect(result.players[0].cash).toBe(1420);
+    expect(resolveAuction(result, 16_000)).toBe(result);
+  });
+  it.each([[0, 10, 150], [5, 15, 226]])('uses the rolled income tax rate from current cash', (sample, rate, tax) => {
+    const game = fresh();
+    game.settings.vacationCash = true;
+    game.players[0].cash = 1507;
+    const result = roll(game, 'a', [1, 3], () => sample);
+    expect(result.players[0].cash).toBe(1507 - tax);
+    expect(result.vacationPot).toBe(tax);
+    expect(result.log.at(-1)).toContain(`${rate}% of cash`);
+  });
+  it('uses the room payout for dice and cards that cross Start, including zero', () => {
+    const game = fresh();
+    game.players[0].position = 38;
+    game.settings.passStartCash = 300;
+    expect(roll(game, 'a', [1, 2]).players[0].cash).toBe(1800);
+    game.phase = 'card';
+    game.pendingDeck = 'chance';
+    game.deckOrder.chance = ['advance'];
+    expect(drawCard(game, 'a').players[0].cash).toBe(1800);
+    game.settings.passStartCash = 0;
+    expect(drawCard(game, 'a').players[0].cash).toBe(1500);
+  });
+  it('does not pay the Start bonus when sent directly to jail', () => {
+    const game = fresh();
+    game.settings.passStartCash = 300;
+    game.players[0].position = 27;
+    const jailed = roll(game, 'a', [1, 2]);
+    expect(jailed.players[0]).toMatchObject({ position: 10, inJail: true, cash: 1500 });
   });
   it('resumes the third jail roll after a deferred mandatory payment', () => {
     const game = fresh();
@@ -160,10 +199,10 @@ describe('turn foundations', () => {
   it('lets an auction continue and defers acceptance without losing the offer', () => {
     const game = fresh();
     const offer = proposeTrade(game, 'a', { to: 'b', giveCash: 20, receiveCash: 0, giveProperties: [], receiveProperties: [], giveCards: [], receiveCards: [] });
-    const auction = declineProperty(roll(offer, 'a', [1, 2]), 'a');
+    const auction = declineProperty(roll(offer, 'a', [1, 2]), 'a', 1_000);
     expect(() => respondToTrade(auction, 'b', true)).toThrow('Finish the current action');
     expect(auction.trade).not.toBeNull();
-    const result = auctionAction(auctionAction(auction, 'a', null), 'b', null);
+    const result = resolveAuction(auction, 11_000);
     expect(respondToTrade(result, 'b', true).phase).toBe('end');
   });
   it('honors legacy rooms paused on a trade', () => {
@@ -184,7 +223,7 @@ describe('turn foundations', () => {
   });
   it('lets a debtor sell an unmortgaged property to raise cash before settling', () => {
     const game = fresh(); game.players[0].cash = 0; game.holdings.cobbler.owner = 'a';
-    const owing = roll(game, 'a', [1, 3]);
+    const owing = landOnFixedTax(game);
     const offer = proposeTrade(owing, 'a', { to: 'b', giveCash: 0, receiveCash: 200, giveProperties: ['cobbler'], receiveProperties: [], giveCards: [], receiveCards: [] });
     const sold = respondToTrade(offer, 'b', true);
     expect(sold.phase).toBe('debt');
@@ -193,12 +232,11 @@ describe('turn foundations', () => {
   it('auctions a bankrupt player’s bank-owned properties before moving to the next turn', () => {
     const game = newGame(classicMap, { ...defaultSettings, randomizeOrder: false }, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }]);
     game.players[0].cash = 0; game.holdings.cobbler.owner = 'a';
-    const owing = roll(game, 'a', [1, 3]);
-    const bankrupt = declareBankruptcy(owing, 'a');
+    const owing = landOnFixedTax(game);
+    const bankrupt = declareBankruptcy(owing, 'a', 1_000);
     expect(bankrupt.players[0].bankrupt).toBe(true);
     expect(bankrupt.auction?.reason).toBe('bankruptcy');
-    const bPasses = auctionAction(bankrupt, 'b', null);
-    const allPass = auctionAction(bPasses, 'c', null);
+    const allPass = resolveAuction(bankrupt, 11_000);
     expect(allPass.holdings.cobbler.owner).toBeNull();
     expect(allPass.current).toBe(1);
     expect(allPass.phase).toBe('roll');
@@ -207,13 +245,13 @@ describe('turn foundations', () => {
     const game = newGame(classicMap, { ...defaultSettings, randomizeOrder: false }, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }]);
     game.players[0].cash = 0;
     const offer = proposeTrade(game, 'a', { to: 'b', giveCash: 0, receiveCash: 100, giveProperties: [], receiveProperties: [], giveCards: [], receiveCards: [] });
-    const result = declareBankruptcy(roll(offer, 'a', [1, 3]), 'a');
+    const result = declareBankruptcy(landOnFixedTax(offer), 'a');
     expect(result.trade).toBeNull();
     expect(result.log.some((entry) => entry.includes('pending trade was cancelled'))).toBe(true);
   });
   it('ends the game when only one player remains', () => {
     const game = fresh(); game.players[0].cash = 0;
-    const bankrupt = declareBankruptcy(roll(game, 'a', [1, 3]), 'a');
+    const bankrupt = declareBankruptcy(landOnFixedTax(game), 'a');
     expect(bankrupt.phase).toBe('finished');
     expect(bankrupt.winner).toBe('b');
   });

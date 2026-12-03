@@ -1,11 +1,12 @@
 {
   "version": 1,
   "name": "Gorakhpur",
-  "description": "Take a tour of Gorakhpur, from Rapti Nagar and Shahpur to Taramandal and Ramgarh Tal. Each set brings nearby places together.",
+  "description": "Build around familiar stops, from Asuran Chowk to Ramgarh Tal.",
   "theme": {
     "board": "#182520",
     "accent": "#aaca87",
-    "tileArt": "gorakhpur-postcards"
+    "tileArt": "gorakhpur-postcards",
+    "showPropertySets": true
   },
   "startCash": 1500,
   "salary": 200,
@@ -105,7 +106,10 @@
       "id": "income-tax",
       "type": "tax",
       "name": "Income tax",
-      "amount": 200
+      "cashRate": [
+        10,
+        15
+      ]
     },
     {
       "id": "west-station",
@@ -168,7 +172,7 @@
     {
       "id": "jail",
       "type": "jail",
-      "name": "Jail / visiting"
+      "name": "Jail"
     },
     {
       "id": "camellia",

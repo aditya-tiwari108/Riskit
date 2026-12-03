@@ -1,7 +1,7 @@
 import { auctionAction, buyProperty, changeBuilding, changeMortgage, declareBankruptcy, declineProperty, drawCard, endTurn, proposeTrade, respondToTrade, roll, secureRandomInt, sellSetBuildings, settleDebt, tradeAcceptanceAllowed, useJailCard, type GameState } from './turns.ts';
 
 /** One deterministic decision at a time; the authoritative server invokes this only for bot seats. */
-export function stepBot(state: GameState, botId: string, randomInt: (max: number) => number = secureRandomInt): GameState | null {
+export function stepBot(state: GameState, botId: string, randomInt: (max: number) => number = secureRandomInt, now: number = Date.now()): GameState | null {
   const player = state.players.find((item) => item.id === botId);
   if (!player || player.bankrupt || !player.isBot) return null;
   if (state.trade?.to === botId && tradeAcceptanceAllowed(state)) {
@@ -20,10 +20,10 @@ export function stepBot(state: GameState, botId: string, randomInt: (max: number
     const space = state.map.spaces.find((item) => item.id === state.pendingSpace);
     const ceiling = space && 'price' in space ? Math.min(player.cash, Math.floor(space.price * 0.8)) : 0;
     const bid = state.auction.bid + 10;
-    return auctionAction(state, botId, bid <= ceiling ? bid : null);
+    return auctionAction(state, botId, bid <= ceiling ? bid : null, now);
   }
   if (state.phase === 'debt' && state.debt?.playerId === botId) {
-    if (player.cash >= state.debt.amount) return settleDebt(state, botId);
+    if (player.cash >= state.debt.amount) return settleDebt(state, botId, randomInt);
     // Sell buildings before mortgaging; try every property because even-building rules may constrain the order.
     for (const [id, holding] of Object.entries(state.holdings)) {
       if (holding.owner !== botId || holding.buildings === 0) continue;
@@ -36,16 +36,16 @@ export function stepBot(state: GameState, botId: string, randomInt: (max: number
       if (holding.owner !== botId || holding.mortgaged) continue;
       try { return changeMortgage(state, botId, id, true); } catch { /* Try the next property. */ }
     }
-    return declareBankruptcy(state, botId);
+    return declareBankruptcy(state, botId, now);
   }
   if (state.players[state.current].id !== botId) return null;
   switch (state.phase) {
     case 'roll':
       if (player.inJail && player.jailCards.length) return useJailCard(state, botId, 0);
-      return roll(state, botId, [randomInt(6) + 1, randomInt(6) + 1]);
+      return roll(state, botId, [randomInt(6) + 1, randomInt(6) + 1], randomInt);
     case 'buy': {
       const space = state.map.spaces.find((item) => item.id === state.pendingSpace);
-      return space && 'price' in space && player.cash >= space.price ? buyProperty(state, botId) : declineProperty(state, botId);
+      return space && 'price' in space && player.cash >= space.price ? buyProperty(state, botId) : declineProperty(state, botId, now);
     }
     case 'card': return drawCard(state, botId, randomInt);
     case 'end':

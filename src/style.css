@@ -49,7 +49,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#e3c
 /* Flags fill their circular frames; a second, softly blurred copy gives each deed its character. */
 .flag-badge svg{width:150%;max-width:none;height:100%;margin-left:-25%;transform:none}
 .flag-backdrop{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:-1}
-.flag-backdrop svg{display:block;width:160%;height:160%;max-width:none;margin:-30%;filter:blur(7px) saturate(1.1);opacity:.36}
+.flag-backdrop svg{position:absolute;inset:-9px;display:block;width:calc(100% + 18px);height:calc(100% + 18px);max-width:none;filter:blur(7px) saturate(1.1);opacity:.36}
 .property-card{position:relative;isolation:isolate}
 .property-card>.flag-backdrop svg{opacity:.22;filter:blur(24px) saturate(.9)}
 

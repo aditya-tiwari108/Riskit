@@ -1,10 +1,11 @@
 {
   "version": 1,
   "name": "India",
-  "description": "From Assam to Maharashtra, collect cities in the same state to complete a set.",
+  "description": "Collect city sets by state, from Assam to Maharashtra.",
   "theme": {
     "board": "#1c1b22",
-    "accent": "#e5ac73"
+    "accent": "#e5ac73",
+    "showPropertySets": true
   },
   "startCash": 1500,
   "salary": 200,
@@ -106,7 +107,10 @@
       "id": "income-tax",
       "type": "tax",
       "name": "Income tax",
-      "amount": 200
+      "cashRate": [
+        10,
+        15
+      ]
     },
     {
       "id": "west-station",
@@ -171,7 +175,7 @@
     {
       "id": "jail",
       "type": "jail",
-      "name": "Jail / visiting"
+      "name": "Jail"
     },
     {
       "id": "camellia",

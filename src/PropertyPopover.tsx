@@ -6,7 +6,7 @@ import { TileIcon } from './TileIcon';
 import type { RoomView } from './client/online';
 import { buildingChangeError, mortgageError, mortgageValue, ownsSet, unmortgageCost } from './game/economy';
 import { spacesPerSide } from './game/board-geometry';
-import type { BoardMap, GameSettings, Space } from './game/types';
+import { startPayout, type BoardMap, type GameSettings, type Space } from './game/types';
 
 export type Inspection = { index: number; spaceId: string; source: 'board' | 'list'; anchor: HTMLButtonElement };
 type Game = NonNullable<RoomView['state']>;
@@ -36,6 +36,7 @@ function placement({ source, index }: Inspection, side: number) {
 
 export function PropertyPopover({ inspection, map, settings, game, seatId, busy, error, playerColor, onAction, onClose }: Props) {
   const popup = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   const space = map.spaces[inspection.index];
@@ -44,7 +45,8 @@ export function PropertyPopover({ inspection, map, settings, game, seatId, busy,
   const owner = game?.players.find((player) => player.id === holding?.owner);
   const me = game?.players.find((player) => player.id === seatId);
   const set = space.type === 'property' ? map.sets.find((group) => group.id === space.setId) : undefined;
-  const setMembers = set ? map.spaces.filter((item) => item.type === 'property' && item.setId === set.id) : [];
+  const showSet = map.theme.showPropertySets && set;
+  const setMembers = showSet ? map.spaces.filter((item) => item.type === 'property' && item.setId === showSet.id) : [];
   const level = holding?.buildings ?? 0;
   const mortgaged = Boolean(holding?.mortgaged);
   const rentPaused = mortgaged || Boolean(owner?.inJail && settings.noRentInJail);
@@ -60,23 +62,39 @@ export function PropertyPopover({ inspection, map, settings, game, seatId, busy,
 
   useLayoutEffect(() => {
     const panel = popup.current;
-    if (!panel) return;
+    const content = card.current;
+    if (!panel || !content) return;
     panel.showPopover({ source: inspection.anchor });
     heading.current?.focus({ preventScroll: true });
+    const fit = () => {
+      const height = content.getBoundingClientRect().height;
+      panel.style.setProperty('--deed-height', `${height}px`);
+      panel.toggleAttribute('data-tall', height > window.innerHeight - 24);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(content);
+    window.addEventListener('resize', fit);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', fit);
+    };
   }, [inspection.anchor]);
 
   return <div ref={popup} role="dialog" aria-labelledby={titleId} popover="auto"
     className="deed-popover" data-placement={placement(inspection, spacesPerSide(map.spaces.length))}
     style={{ '--deed-accent': space.tileColor ?? set?.color ?? '#a99bd5' } as React.CSSProperties}
+    onClick={(event) => { if (event.target === event.currentTarget) popup.current?.hidePopover(); }}
     onToggle={(event) => { if (event.newState === 'closed') onClose(); }}>
+    <article ref={card} className="deed-card">
     <header className="deed-heading">
       {space.flag ? <FlagBadge code={space.flag} /> : <TileIcon space={space} />}
       <h2 id={titleId} ref={heading} tabIndex={-1}>{space.name}</h2>
       <button className="deed-dismiss" aria-label="Close property card" onClick={() => popup.current?.hidePopover()}><X size={17} /></button>
     </header>
     {ownable ? <>
-      {set && <div className="deed-set" aria-label="Property set">
-        <strong>{set.name}</strong><span>{setMembers.length} {setMembers.length === 1 ? 'property' : 'properties'}</span>
+      {showSet && <div className="deed-set" aria-label="Property set">
+        <strong>{showSet.name}</strong><span>{setMembers.length} {setMembers.length === 1 ? 'property' : 'properties'}</span>
         {setMembers.length > 1 && <p>{setMembers.map(({ name }) => name).join(' · ')}</p>}
       </div>}
       <RentSchedule space={space} map={map} game={game} settings={settings} owner={owner?.id} level={level} paused={rentPaused} />
@@ -112,6 +130,7 @@ export function PropertyPopover({ inspection, map, settings, game, seatId, busy,
         </dl>
       </footer>
     </> : <SpaceNote space={space} map={map} settings={settings} />}
+    </article>
   </div>;
 }
 
@@ -120,7 +139,7 @@ type RentProps = {
   settings: GameSettings; owner?: string; level: number; paused: boolean;
 };
 
-function RentSchedule({ space, map, game, settings, owner, level, paused }: RentProps) {
+export function RentSchedule({ space, map, game, settings, owner, level, paused }: RentProps) {
   let active: number;
   let rows: { label: string; rate: string }[];
   if (space.type === 'property') {
@@ -150,9 +169,9 @@ function RentSchedule({ space, map, game, settings, owner, level, paused }: Rent
 }
 
 function SpaceNote({ space, map, settings }: { space: Space; map: BoardMap; settings: GameSettings }) {
-  const note = space.type === 'tax' ? `Pay ${money(space.amount)} to the bank.`
+  const note = space.type === 'tax' ? (space.cashRate ? `Pay ${space.cashRate[0]}–${space.cashRate[1]}% of your cash to the bank.` : `Pay ${money(space.amount)} to the bank.`)
     : space.type === 'rebate' ? `Collect ${money(space.amount)} from the bank.`
-    : space.type === 'start' ? `Collect ${money(map.salary)} when you pass Start.`
+    : space.type === 'start' ? `Collect ${money(startPayout(map, settings))} when you pass Start.`
     : space.type === 'card' ? `Draw a card from ${map.decks.find((deck) => deck.id === space.deckId)?.name ?? 'this deck'}.`
     : space.type === 'go-to-jail' ? 'Go directly to jail.'
     : space.type === 'jail' ? 'Visiting players carry on with their turn.'

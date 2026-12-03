@@ -1,12 +1,15 @@
-import type { BoardMap, GameSettings } from './types';
+import { startPayout, type BoardMap, type GameSettings } from './types.ts';
 import { buildingChangeError, mortgageError, mortgageValue, rentFor, unmortgageCost, type Holdings } from './economy.ts';
 import { validateMap } from './validate-map.ts';
+import { auctionBotDelayMs, auctionExtensionMs, auctionOpeningMs, auctionRaises, maxAuctionBid } from './auction.ts';
 
 export type Player = { id: string; name: string; isBot: boolean; lastTradeTurn: number; cash: number; position: number; inJail: boolean; jailTurns: number; bankrupt: boolean; jailCards: { deckId: string; cardId: string }[] };
 export type TurnPhase = 'roll' | 'buy' | 'end' | 'debt' | 'card' | 'auction' | 'trade' | 'payments' | 'jail-move' | 'jail-release' | 'finished';
 export type Debt = { playerId: string; creditorId: string | null; amount: number; reason: string; resume: TurnPhase; toVacation: boolean };
 export type Payment = { playerId: string; creditorId: string | null; amount: number };
-export type Auction = { bidders: string[]; turn: string; highestBidder: string | null; bid: number; reason: 'declined' | 'bankruptcy' };
+type AuctionBase = { bidders: string[]; highestBidder: string | null; bid: number; reason: 'declined' | 'bankruptcy' };
+export type TimedAuction = AuctionBase & { id: string; closesAt: number; botBidAt: number; recentBids: { playerId: string; amount: number }[]; turn?: never };
+export type Auction = TimedAuction | (AuctionBase & { id?: never; turn: string });
 export type CardDraw = { id: string; playerId: string; deckId: string; cardId: string };
 export type TradeOffer = { id?: string; reviewingUntil?: number; from: string; to: string; giveCash: number; receiveCash: number; giveProperties: string[]; receiveProperties: string[]; giveCards: { deckId: string; cardId: string }[]; receiveCards: { deckId: string; cardId: string }[]; resume: TurnPhase };
 export type GameState = {
@@ -45,6 +48,8 @@ export function shuffle<T>(values: T[], randomInt: (max: number) => number = sec
 export function newGame(map: BoardMap, settings: GameSettings, players: Array<{ id: string; name: string; isBot?: boolean }>, randomInt: (max: number) => number = secureRandomInt): GameState {
   if (validateMap(map).length) throw new Error('The map is not valid.');
   if (!Number.isInteger(settings.maxPlayers) || settings.maxPlayers < 2 || settings.maxPlayers > 8 || !Number.isSafeInteger(settings.startingCash) || settings.startingCash < 0 || settings.startingCash > 1000000) throw new Error('Invalid game settings.');
+  const payout = startPayout(map, settings);
+  if (!Number.isSafeInteger(payout) || payout < 0 || payout > 1000000) throw new Error('Invalid Start payout.');
   if (players.length < 2 || players.length > settings.maxPlayers || new Set(players.map((p) => p.id)).size !== players.length || players.some((p) => !p.id.trim() || !p.name.trim() || p.name.length > 30)) throw new Error('Invalid player list.');
   if (!settings.allowBots && players.some((player) => player.isBot)) throw new Error('Bots are disabled for this room.');
   return {
@@ -77,7 +82,7 @@ function charge(state: GameState, player: Player, amount: number, creditorId: st
   state.log.push(`${player.name} paid $${amount} ${reason}.`);
 }
 
-function land(next: GameState, player: Player, diceTotal: number, specialRent = false) {
+function land(next: GameState, player: Player, diceTotal: number, randomInt: (max: number) => number, specialRent = false) {
   const space = next.map.spaces[player.position]; next.phase = 'end';
   next.log.push(`${player.name} landed on ${space.name}.`);
   if ('price' in space) {
@@ -91,7 +96,13 @@ function land(next: GameState, player: Player, diceTotal: number, specialRent = 
       if (rent && specialRent && space.type === 'utility') rent = diceTotal * 10;
       if (rent) charge(next, player, rent, owner.id, `in rent to ${owner.name}`, false);
     }
-  } else if (space.type === 'tax') charge(next, player, space.amount, null, 'in tax', true);
+  } else if (space.type === 'tax') {
+    if (space.cashRate) {
+      const [min, max] = space.cashRate;
+      const rate = min + (min === max ? 0 : randomInt(max - min + 1));
+      charge(next, player, Math.floor(player.cash * rate / 100), null, `in tax (${rate}% of cash)`, true);
+    } else charge(next, player, space.amount, null, 'in tax', true);
+  }
   else if (space.type === 'rebate') {
     player.cash += space.amount;
     next.log.push(`${player.name} received a $${space.amount} rebate.`);
@@ -101,15 +112,22 @@ function land(next: GameState, player: Player, diceTotal: number, specialRent = 
   else if (space.type === 'card') { next.pendingDeck = space.deckId; next.phase = 'card'; }
 }
 
-function moveAndLand(next: GameState, player: Player, dice: [number, number]) {
+function moveAndLand(next: GameState, player: Player, dice: [number, number], randomInt: (max: number) => number) {
   const destination = player.position + dice[0] + dice[1];
-  if (destination >= next.map.spaces.length) { player.cash += next.map.salary; next.log.push(`${player.name} passed Start and collected $${next.map.salary}.`); }
+  payForPassingStart(next, player, Math.floor(destination / next.map.spaces.length));
   player.position = destination % next.map.spaces.length;
-  land(next, player, dice[0] + dice[1]);
+  land(next, player, dice[0] + dice[1], randomInt);
+}
+
+function payForPassingStart(state: GameState, player: Player, laps = 1) {
+  const amount = laps * startPayout(state.map, state.settings);
+  if (!amount) return;
+  player.cash += amount;
+  state.log.push(`${player.name} passed Start and collected $${amount}.`);
 }
 
 /** Dice must be generated by the trusted server; callers must never accept client-supplied dice. */
-export function roll(state: GameState, actor: string, dice: [number, number]): GameState {
+export function roll(state: GameState, actor: string, dice: [number, number], randomInt: (max: number) => number = secureRandomInt): GameState {
   assertActor(state, actor, 'roll');
   if (!dice.every((die) => Number.isInteger(die) && die >= 1 && die <= 6)) throw new Error('Invalid dice.');
   const next = cloneState(state); const player = currentPlayer(next); const doubles = dice[0] === dice[1];
@@ -127,12 +145,12 @@ export function roll(state: GameState, actor: string, dice: [number, number]): G
     next.doubles = doubles ? next.doubles + 1 : 0;
     if (next.doubles === 3) { sendToJail(next, player); return next; }
   }
-  moveAndLand(next, player, dice);
+  moveAndLand(next, player, dice, randomInt);
   return next;
 }
 
 /** Settle an outstanding payment after the player has raised enough cash. */
-export function settleDebt(state: GameState, actor: string): GameState {
+export function settleDebt(state: GameState, actor: string, randomInt: (max: number) => number = secureRandomInt): GameState {
   if (state.phase !== 'debt' || !state.debt || state.debt.playerId !== actor) throw new Error('No debt is owed by this player.');
   const next = cloneState(state); const debt = next.debt!;
   const player = next.players.find((item) => item.id === actor)!;
@@ -141,14 +159,14 @@ export function settleDebt(state: GameState, actor: string): GameState {
   charge(next, player, debt.amount, debt.creditorId, debt.reason, debt.toVacation);
   if (debt.resume === 'jail-move') {
     if (!next.dice) throw new Error('Missing jail roll.');
-    player.inJail = false; player.jailTurns = 0; moveAndLand(next, player, next.dice);
+    player.inJail = false; player.jailTurns = 0; moveAndLand(next, player, next.dice, randomInt);
   }
   if (debt.resume === 'jail-release') { player.inJail = false; player.jailTurns = 0; next.phase = 'roll'; }
   if (debt.resume === 'payments') processPayments(next);
   return next;
 }
 
-export function declareBankruptcy(state: GameState, actor: string): GameState {
+export function declareBankruptcy(state: GameState, actor: string, now: number = Date.now()): GameState {
   if (state.phase !== 'debt' || !state.debt || state.debt.playerId !== actor) throw new Error('No debt is owed by this player.');
   const debtor = state.players.find((player) => player.id === actor);
   if (!debtor || debtor.bankrupt) throw new Error('Player not found.');
@@ -190,11 +208,11 @@ export function declareBankruptcy(state: GameState, actor: string): GameState {
   next.log.push(`${player.name} went bankrupt.`);
   if (debt.resume !== 'payments') next.paymentResume = debt.resume;
   next.paymentQueue = [...transferFees, ...next.paymentQueue];
-  processPayments(next);
+  processPayments(next, now);
   return next;
 }
 
-function processPayments(state: GameState) {
+function processPayments(state: GameState, now: number = Date.now()) {
   state.phase = 'payments';
   while (state.paymentQueue.length) {
     const payment = state.paymentQueue.shift()!;
@@ -203,17 +221,16 @@ function processPayments(state: GameState) {
     charge(state, player, payment.amount, payment.creditorId, payment.creditorId ? 'to another player' : 'to the bank', !payment.creditorId);
     if (state.debt) return;
   }
-  finishBankruptcyFlow(state);
+  finishBankruptcyFlow(state, now);
 }
 
-function finishBankruptcyFlow(state: GameState) {
+function finishBankruptcyFlow(state: GameState, now: number = Date.now()) {
   const active = state.players.filter((player) => !player.bankrupt);
   if (active.length === 1) { state.winner = active[0].id; state.phase = 'finished'; state.liquidationQueue = []; return; }
   if (state.liquidationQueue.length) {
-    const bidders = active.map((player) => player.id);
     state.pendingSpace = state.liquidationQueue.shift()!;
-    state.auction = { bidders, turn: bidders[0], highestBidder: null, bid: 0, reason: 'bankruptcy' };
-    state.phase = 'auction'; return;
+    openAuction(state, 'bankruptcy', now);
+    return;
   }
   if (currentPlayer(state).bankrupt) {
     do { state.current = (state.current + 1) % state.players.length; } while (currentPlayer(state).bankrupt);
@@ -248,20 +265,20 @@ export function drawCard(state: GameState, actor: string, randomInt: (max: numbe
   } else if (effect.type === 'move-to') {
     const destination = next.map.spaces.findIndex((space) => space.id === effect.spaceId);
     if (destination < 0) throw new Error('Card destination not found.');
-    if (effect.collectStart && destination <= player.position) player.cash += next.map.salary;
-    player.position = destination; land(next, player, next.dice ? next.dice[0] + next.dice[1] : 0);
+    if (effect.collectStart && destination <= player.position) payForPassingStart(next, player);
+    player.position = destination; land(next, player, next.dice ? next.dice[0] + next.dice[1] : 0, randomInt);
   } else if (effect.type === 'move-by') {
     const raw = player.position + effect.spaces;
-    if (effect.spaces > 0) player.cash += Math.floor(raw / next.map.spaces.length) * next.map.salary;
+    if (effect.spaces > 0) payForPassingStart(next, player, Math.floor(raw / next.map.spaces.length));
     player.position = ((raw % next.map.spaces.length) + next.map.spaces.length) % next.map.spaces.length;
-    land(next, player, next.dice ? next.dice[0] + next.dice[1] : 0);
+    land(next, player, next.dice ? next.dice[0] + next.dice[1] : 0, randomInt);
   } else if (effect.type === 'move-nearest') {
     const count = next.map.spaces.length;
     let distance = 1;
     while (distance <= count && next.map.spaces[(player.position + distance) % count].type !== effect.target) distance++;
     if (distance > count) throw new Error('Card destination not found.');
     const raw = player.position + distance;
-    if (raw >= count) player.cash += next.map.salary;
+    if (raw >= count) payForPassingStart(next, player);
     player.position = raw % count;
     const destination = next.map.spaces[player.position];
     const ownerId = next.holdings[destination.id]?.owner;
@@ -271,7 +288,7 @@ export function drawCard(state: GameState, actor: string, randomInt: (max: numbe
       const first = randomInt(6) + 1; const second = randomInt(6) + 1;
       diceTotal = first + second; next.log.push(`${player.name} rolled ${first} and ${second} for the utility.`);
     }
-    land(next, player, diceTotal, effect.specialRent);
+    land(next, player, diceTotal, randomInt, effect.specialRent);
   } else if (effect.type === 'pay-each' || effect.type === 'collect-from-each') {
     next.paymentQueue = next.players.filter((other) => other.id !== actor && !other.bankrupt).map((other) => effect.type === 'pay-each' ? { playerId: actor, creditorId: other.id, amount: effect.amount } : { playerId: other.id, creditorId: actor, amount: effect.amount });
     next.paymentResume = 'end';
@@ -306,30 +323,46 @@ export function buyProperty(state: GameState, actor: string): GameState {
   next.log.push(`${player.name} bought ${space.name} for $${space.price}.`); return next;
 }
 
-export function declineProperty(state: GameState, actor: string): GameState {
+export function declineProperty(state: GameState, actor: string, now: number = Date.now()): GameState {
   assertActor(state, actor, 'buy'); const next = cloneState(state);
-  next.phase = next.settings.auction ? 'auction' : 'end';
-  if (!next.settings.auction) next.pendingSpace = null;
+  if (next.settings.auction) openAuction(next, 'declined', now);
   else {
-    const bidders = next.players.filter((player) => !player.bankrupt).map((player) => player.id);
-    next.auction = { bidders, turn: actor, highestBidder: null, bid: 0, reason: 'declined' };
+    next.phase = 'end';
+    next.pendingSpace = null;
   }
   return next;
 }
 
-function advanceAuction(state: GameState, actor: string) {
+function openAuction(state: GameState, reason: Auction['reason'], now: number) {
+  const bidders = state.players.filter((player) => !player.bankrupt).map((player) => player.id);
+  state.auction = { id: crypto.randomUUID(), bidders, highestBidder: null, bid: 0, reason, closesAt: now + auctionOpeningMs, botBidAt: now + auctionBotDelayMs, recentBids: [] };
+  state.phase = 'auction';
+}
+
+function finishAuction(state: GameState, now: number) {
+  const auction = state.auction!;
+  if (auction.highestBidder) {
+    const winner = state.players.find((player) => player.id === auction.highestBidder)!;
+    winner.cash -= auction.bid;
+    state.holdings[state.pendingSpace!].owner = winner.id;
+    state.log.push(`${winner.name} won the auction for $${auction.bid}.`);
+  } else state.log.push('The auction ended without a buyer.');
+  state.auction = null; state.pendingSpace = null;
+  if (auction.reason === 'bankruptcy') finishBankruptcyFlow(state, now);
+  else state.phase = 'end';
+}
+
+export function resolveAuction(state: GameState, now: number): GameState {
+  if (!state.auction?.id || state.phase !== 'auction' || now < state.auction.closesAt) return state;
+  const next = cloneState(state);
+  finishAuction(next, now);
+  return next;
+}
+
+function advanceLegacyAuction(state: GameState, actor: string, now: number) {
   const auction = state.auction!;
   if (!auction.bidders.length || (auction.highestBidder && auction.bidders.length === 1)) {
-    if (auction.highestBidder) {
-      const winner = state.players.find((player) => player.id === auction.highestBidder)!;
-      winner.cash -= auction.bid;
-      state.holdings[state.pendingSpace!].owner = winner.id;
-      state.log.push(`${winner.name} won the auction for $${auction.bid}.`);
-    } else state.log.push('The auction ended without a buyer.');
-    const reason = auction.reason;
-    state.auction = null; state.pendingSpace = null;
-    if (reason === 'bankruptcy') finishBankruptcyFlow(state);
-    else state.phase = 'end';
+    finishAuction(state, now);
     return;
   }
   const order = state.players.map((player) => player.id);
@@ -338,18 +371,31 @@ function advanceAuction(state: GameState, actor: string) {
   auction.turn = order[index];
 }
 
-export function auctionAction(state: GameState, actor: string, bid: number | null): GameState {
-  if (state.phase !== 'auction' || !state.auction || state.auction.turn !== actor) throw new Error('It is not your auction turn.');
+export function auctionAction(state: GameState, actor: string, bid: number | null, now: number = Date.now()): GameState {
+  if (state.phase !== 'auction' || !state.auction) throw new Error('This auction has ended.');
   const next = cloneState(state); const auction = next.auction!;
   const player = next.players.find((item) => item.id === actor);
   if (!player || player.bankrupt) throw new Error('Player not found.');
+  if (auction.id) {
+    if (now >= auction.closesAt) throw new Error('This auction has ended.');
+    if (!auction.bidders.includes(actor) || auction.highestBidder === actor) throw new Error('You cannot bid right now.');
+    if (bid === null || !Number.isSafeInteger(bid) || bid < auction.bid + auctionRaises[0] || bid > player.cash || bid > maxAuctionBid) throw new Error('Bid at least $2 more and stay within your cash balance.');
+    auction.bid = bid;
+    auction.highestBidder = actor;
+    auction.closesAt = Math.max(auction.closesAt, now + auctionExtensionMs);
+    auction.botBidAt = now + auctionBotDelayMs;
+    auction.recentBids = [{ playerId: actor, amount: bid }, ...auction.recentBids].slice(0, 5);
+    next.log.push(`${player.name} bid $${bid}.`);
+    return next;
+  }
+  if (auction.turn !== actor) throw new Error('It is not your auction turn.');
   if (bid === null) auction.bidders = auction.bidders.filter((id) => id !== actor);
   else {
     if (!Number.isSafeInteger(bid) || bid <= auction.bid || bid > player.cash) throw new Error('Bid must exceed the current bid and fit your cash.');
     auction.bid = bid; auction.highestBidder = actor;
     next.log.push(`${player.name} bid $${bid}.`);
   }
-  advanceAuction(next, actor); return next;
+  advanceLegacyAuction(next, actor, now); return next;
 }
 
 function validateTrade(state: GameState, offer: TradeOffer) {

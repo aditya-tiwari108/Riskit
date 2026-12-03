@@ -120,12 +120,12 @@ it('syncs host lobby settings while rejecting stale, non-host and invalid change
   const store = new MemoryStore();
   const created = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: defaultSettings });
   const joined = await joinRoom(store, 'guest', created.room.id, 'Guest', created.inviteSecret);
-  const updatedSettings = { ...joined.settings, startingCash: 2000, maxPlayers: 3 };
+  const updatedSettings = { ...joined.settings, startingCash: 2000, passStartCash: 300, maxPlayers: 3 };
   await expect(updateLobby(store, 'guest', joined.id, joined.version, crypto.randomUUID(), { settings: updatedSettings, map: classicMap })).rejects.toThrow('Only the host');
   await expect(updateLobby(store, 'host', joined.id, created.room.version, crypto.randomUUID(), { settings: updatedSettings, map: classicMap })).rejects.toThrow('refresh');
   await expect(updateLobby(store, 'host', joined.id, joined.version, crypto.randomUUID(), { settings: { ...updatedSettings, maxPlayers: 1 }, map: classicMap })).rejects.toThrow();
   const changed = await updateLobby(store, 'host', joined.id, joined.version, crypto.randomUUID(), { settings: updatedSettings, map: classicMap });
-  expect((await getRoom(store, 'guest', joined.id)).settings.startingCash).toBe(2000);
+  expect((await getRoom(store, 'guest', joined.id)).settings).toMatchObject({ startingCash: 2000, passStartCash: 300 });
   const third = await joinRoom(store, 'third', joined.id, 'Third', created.inviteSecret);
   await expect(updateLobby(store, 'host', joined.id, third.version, crypto.randomUUID(), { settings: { ...updatedSettings, maxPlayers: 2 }, map: classicMap })).rejects.toThrow('Remove players');
   await startRoom(store, 'host', joined.id, crypto.randomUUID());
@@ -134,7 +134,7 @@ it('syncs host lobby settings while rejecting stale, non-host and invalid change
 
 it('publishes bot actions separately until a human can take their turn', async () => {
   const store = new MemoryStore();
-  const created = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: { ...defaultSettings, allowBots: true, randomizeOrder: false } });
+  const created = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: { ...defaultSettings, allowBots: true, auction: false, randomizeOrder: false } });
   await addBot(store, 'host', created.room.id, 'Bot', crypto.randomUUID());
   await startRoom(store, 'host', created.room.id, crypto.randomUUID());
   if (!store.room?.state) throw new Error('Game did not start');
@@ -159,6 +159,30 @@ it('publishes bot actions separately until a human can take their turn', async (
   }
   const result = await getRoom(store, 'host', created.room.id);
   expect(result.state?.players[result.state.current].name).toBe('Host');
+});
+
+it('synchronizes simultaneous bids and charges only the winner when the auction closes', async () => {
+  const store = new MemoryStore();
+  const { room, inviteSecret } = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: { ...defaultSettings, randomizeOrder: false } });
+  const guest = await joinRoomByCode(store, 'guest', inviteSecret, 'Guest');
+  const started = await startRoom(store, 'host', room.id, crypto.randomUUID());
+  store.room!.state!.phase = 'buy';
+  store.room!.state!.pendingSpace = 'cobbler';
+  const opened = await actInRoom(store, 'host', room.id, started.version, crypto.randomUUID(), { type: 'decline' });
+  const auctionId = opened.state!.auction!.id;
+  const bid = (user: string, amount: number) => actInRoom(store, user, room.id, opened.version, crypto.randomUUID(), { type: 'auction', auctionId, bid: amount });
+  await Promise.allSettled([bid('host', 20), bid('guest', 30)]);
+  expect(store.room!.state!.auction).toMatchObject({ highestBidder: guest.yourSeatId, bid: 30 });
+  expect(store.room!.state!.players.every((player) => player.cash === 1500)).toBe(true);
+  const auction = store.room!.state!.auction!;
+  if (!auction.id) throw new Error('Timed auction did not open');
+  auction.closesAt = Date.now() - 1;
+  const [hostView, guestView] = await Promise.all([getRoom(store, 'host', room.id), getRoom(store, 'guest', room.id)]);
+  expect(hostView.state).toEqual(guestView.state);
+  expect(hostView.state!.holdings.cobbler.owner).toBe(guest.yourSeatId);
+  expect(hostView.state!.players.map((player) => player.cash)).toEqual([1500, 1470]);
+  expect(hostView.state!.phase).toBe('end');
+  await expect(bid('host', 40)).rejects.toThrow('auction has ended');
 });
 
 it('keeps a room progressing while a recipient reviews and accepts an offer', async () => {

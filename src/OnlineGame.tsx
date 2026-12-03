@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, Copy, House, Hotel, Plus, RefreshCw, Volume2, VolumeX, X } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Check, Copy, Dices, Gavel, House, Hotel, Play, Plus, RefreshCw, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
 import { invitation, roomRequest, supabase, type RoomView } from './client/online';
 import { TileBackdrop, TileFace, tilePrice } from './TileFace';
 import { FlagBadge } from './FlagBadge';
@@ -22,6 +22,8 @@ import { playSound, setSoundEnabled, unlockSound } from './client/sound';
 import { mentionsPlayer, outcomeCue } from './client/game-cues';
 import { tradeAcceptanceAllowed } from './game/turns';
 import { normalizeRoomCode } from './game/room-code';
+import { auctionBotOffer } from './game/auction';
+import { AuctionDialog } from './AuctionDialog';
 
 type Props = { initialRoom: RoomView; inviteSecret: string | null; savedMap: BoardMap; onEditMap: (room: RoomView) => void; onExit: () => void };
 const dollars = (value: number) => `$${value.toLocaleString()}`;
@@ -231,6 +233,9 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const canSendTrade = Boolean(game && !game.trade && (['roll', 'buy', 'end'].includes(game.phase) || debtor));
   const myAuction = game?.auction?.turn === room.yourSeatId;
   const pending = room.map.spaces.find((item) => item.id === game?.pendingSpace);
+  const auction = game?.auction?.id ? game.auction : undefined;
+  const auctionWakeAt = auction && game ? (auctionBotOffer(game) ? Math.min(auction.botBidAt, auction.closesAt) : auction.closesAt) : undefined;
+  const clockOffset = useMemo(() => room.serverTime ? room.serverTime - Date.now() : 0, [room.serverTime]);
   const buyPrice = pending && 'price' in pending ? pending.price : 0;
   const host = room.hostSeatId === room.yourSeatId;
   const lastTradeResult = game?.log.slice().reverse().find((entry) => /(?:completed a trade|declined .*trade|cancelled the trade|trade expired)/i.test(entry) && (entry.includes(me?.name ?? '\0') || entry.includes('trade expired')));
@@ -357,7 +362,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
         : [];
       if (jailed) {
         if (path.length) movements.push({ id: player.id, path: reduced ? [landing] : path, teleport: reduced });
-        path = jailPath(path.length ? landing : from, player.position, boardSize);
+        path = jailPath(landsOnCorner ? landing : from, player.position);
       }
       const teleport = reduced || !path.length;
       movements.push({ id: player.id, path: teleport ? [player.position] : path, teleport });
@@ -412,11 +417,12 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   // An update version is processed once; repeated fetches cannot restart the animation.
   }, [room.version]);
   useEffect(() => {
-    if (!botPending || busy || presentingTurn) return;
-    const delay = botTradeRecipient ? 450 : game?.phase === 'end' ? 720 : game?.phase === 'roll' ? 620 : 500;
+    if (busy || (auctionWakeAt === undefined && (!botPending || presentingTurn))) return;
+    const delay = auctionWakeAt !== undefined ? Math.max(120, auctionWakeAt - Date.now() - clockOffset)
+      : botTradeRecipient ? 450 : game?.phase === 'end' ? 720 : game?.phase === 'roll' ? 620 : 500;
     const timer = window.setTimeout(() => { void send({ type: 'continue-bots', version: room.version }); }, delay);
     return () => window.clearTimeout(timer);
-  }, [botPending, botTradeRecipient, busy, game?.phase, presentingTurn, room.version]);
+  }, [auctionWakeAt, clockOffset, botPending, botTradeRecipient, busy, game?.phase, presentingTurn, room.version]);
 
   const reviewId = showReview && game?.trade && game.trade.to === room.yourSeatId ? game.trade.id : undefined;
   useEffect(() => {
@@ -469,7 +475,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
         /> : <>
           <Board map={room.map} selectLabel="Inspect" selected={inspection?.index} onInspect={inspect}>
             <div className="center-dice"><Die value={1} /><Die value={1} /></div>
-            {host ? <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}>Start game</button> : <p>Waiting for the host</p>}
+            {host ? <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}><Play size={16} aria-hidden="true" />Start game</button> : <p>Waiting for the host</p>}
             <p>Room {(roomCode || room.id.slice(0, 8)).toUpperCase()}</p>
           </Board>
         </>}
@@ -533,8 +539,8 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
             <p className="turn-status" role="status">{game.players.find((player) => player.id === game.winner)?.name ?? 'A player'} wins!</p>
           ) : game.phase === 'auction' ? (
             <>
-              <p>Auction · {pending?.name} · {dollars(game.auction?.bid ?? 0)}</p>
-              {myAuction && <div className="inline-actions">
+              <p>{auction ? `${pending?.name} is up for auction` : `Auction · ${pending?.name} · ${dollars(game.auction?.bid ?? 0)}`}</p>
+              {!auction && myAuction && <div className="inline-actions">
                 <label className="sr-only" htmlFor="bid">Your bid</label>
                 <input id="bid" type="number" min={(game.auction?.bid ?? 0) + 1} value={bid} onChange={(event) => setBid(Number(event.target.value))} />
                 <button className="primary" disabled={busy} onClick={() => void act({ type: 'auction', bid })}>Bid</button>
@@ -553,7 +559,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
             <p className="turn-status" role="status"><span className="turn-marker" style={{ background: playerColor(current?.id) }} />{current?.name}{hasExtraRoll && game.phase === 'roll' ? ' has an extra roll' : ' is playing…'}</p>
           ) : game.phase === 'roll' ? (
             <>
-              <button className="primary" disabled={busy} onClick={() => void act({ type: 'roll' })}>{hasExtraRoll ? 'Roll again' : 'Roll dice'}</button>
+              <button className="primary" disabled={busy} onClick={() => void act({ type: 'roll' })}><Dices size={17} aria-hidden="true" />{hasExtraRoll ? 'Roll again' : 'Roll dice'}</button>
               {me?.inJail && <div className="inline-actions">
                 <button className="outline-button" disabled={busy} onClick={() => void act({ type: 'pay-jail' })}>Pay $50</button>
                 {me.jailCards.length > 0 && <button className="outline-button" disabled={busy} onClick={() => void act({ type: 'use-jail-card', index: 0 })}>Use jail card</button>}
@@ -563,8 +569,8 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
             <>
               <p className="turn-deed"><FlagBadge code={pending?.flag} />{pending?.name}</p>
               <div className="inline-actions">
-                <button className="primary" disabled={busy || (me?.cash ?? 0) < buyPrice} onClick={() => void act({ type: 'buy' })}>Buy for {dollars(buyPrice)}</button>
-                <button className="outline-button" disabled={busy} onClick={() => void act({ type: 'decline' })}>{room.settings.auction ? 'Auction' : 'Pass'}</button>
+                <button className="primary" disabled={busy || (me?.cash ?? 0) < buyPrice} onClick={() => void act({ type: 'buy' })}><ShoppingBag size={16} aria-hidden="true" />Buy for {dollars(buyPrice)}</button>
+                <button className="outline-button" disabled={busy} onClick={() => void act({ type: 'decline' })}>{room.settings.auction ? <><Gavel size={16} aria-hidden="true" />Auction</> : 'Pass'}</button>
               </div>
               {(me?.cash ?? 0) < buyPrice && <p className="turn-hint">You don’t have enough cash.</p>}
             </>
@@ -573,9 +579,9 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
               ? <button className="outline-button" disabled={busy} onClick={() => void act({ type: 'draw' })}>Retry drawing card</button>
               : <p className="turn-status" role="status">Drawing card…</p>
           ) : game.phase === 'end' && (hasExtraRoll ? (
-            <button className="primary" disabled={busy} onClick={() => void act({ type: 'roll' })}>Roll again</button>
+            <button className="primary" disabled={busy} onClick={() => void act({ type: 'roll' })}><Dices size={17} aria-hidden="true" />Roll again</button>
           ) : (
-            <button className="primary" disabled={busy} onClick={() => void act({ type: 'end' })}>End turn</button>
+            <button className="primary" disabled={busy} onClick={() => void act({ type: 'end' })}><Check size={17} aria-hidden="true" />End turn</button>
           ))}
         </section>
         <div className="center-log" aria-label="Recent moves">
@@ -593,6 +599,9 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       onClose={() => setInspection((active) => active === inspection ? null : active)} />}
     {showReview && game?.trade && game.trade.to === room.yourSeatId && <TradeReviewDialog room={room} busy={busy} allowed={tradeAcceptanceAllowed(game)} onClose={() => { setShowReview(false); if (game.trade?.id) void act({ type: 'review-trade', tradeId: game.trade.id, active: false }); }} onRespond={async (accept) => { if (await act({ type: 'respond-trade', accept })) setShowReview(false); }} />}
     {showTrade && game && me && <TradeDialog room={room} me={me} target={tradeTarget} setTarget={(id) => { setTradeTarget(id); setReceiveProperties([]); setReceiveCards([]); }} giveCash={giveCash} setGiveCash={setGiveCash} receiveCash={receiveCash} setReceiveCash={setReceiveCash} giveProperties={giveProperties} setGiveProperties={setGiveProperties} receiveProperties={receiveProperties} setReceiveProperties={setReceiveProperties} giveCards={giveCards} setGiveCards={setGiveCards} receiveCards={receiveCards} setReceiveCards={setReceiveCards} busy={busy} canSend={canSendTrade} error={error} onClose={() => setShowTrade(false)} onSend={async () => { if (await act({ type: 'propose-trade', offer: { to: tradeTarget, giveCash, receiveCash, giveProperties, receiveProperties, giveCards, receiveCards } })) { setShowTrade(false); setGiveCash(0); setReceiveCash(0); setGiveProperties([]); setReceiveProperties([]); setGiveCards([]); setReceiveCards([]); } }} />}
+    {auction && game && pending && 'price' in pending && <AuctionDialog key={auction.id} auction={auction} map={room.map} settings={room.settings}
+      space={pending} players={game.players} seatId={room.yourSeatId} cash={me?.cash ?? 0} clockOffset={clockOffset} busy={busy} error={error}
+      playerColor={playerColor} onBid={(bid) => void act({ type: 'auction', auctionId: auction.id, bid })} />}
   </main>;
 }
 

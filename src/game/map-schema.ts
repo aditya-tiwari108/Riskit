@@ -4,6 +4,7 @@ import { maxBoardSpaces, minBoardSpaces, validBoardSize } from './board-geometry
 
 const id = z.string().max(100);
 const integer = z.number().int().min(-1000000).max(1000000);
+const percent = z.number().int().min(0).max(100);
 const flag = z.string().regex(/^[A-Z]{2}$/).optional();
 const visual = { flag, tileColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional() };
 const space = z.discriminatedUnion('type', [
@@ -11,7 +12,9 @@ const space = z.discriminatedUnion('type', [
   z.object({ id, ...visual, type: z.literal('property'), name: z.string().max(100), setId: id, price: integer, rent: z.tuple([integer, integer, integer, integer, integer, integer]) }),
   z.object({ id, ...visual, type: z.literal('station'), name: z.string().max(100), price: integer, rents: z.array(integer).min(1).max(40).optional(), mode: z.enum(transportModes).optional() }),
   z.object({ id, ...visual, type: z.literal('utility'), name: z.string().max(100), price: integer, multipliers: z.tuple([integer, integer]).optional() }),
-  z.object({ id, ...visual, type: z.literal(['tax', 'rebate']), name: z.string().max(100), amount: integer }),
+  z.object({ id, ...visual, type: z.literal('rebate'), name: z.string().max(100), amount: integer }),
+  z.object({ id, ...visual, type: z.literal('tax'), name: z.string().max(100), amount: integer.optional(), cashRate: z.tuple([percent, percent]).optional() })
+    .refine(({ amount, cashRate }) => cashRate ? amount === undefined && cashRate[0] <= cashRate[1] : amount !== undefined),
   z.object({ id, ...visual, type: z.literal('card'), name: z.string().max(100), deckId: id }),
 ]);
 const effect = z.discriminatedUnion('type', [
@@ -24,7 +27,7 @@ const effect = z.discriminatedUnion('type', [
 ]);
 const schema = z.object({
   version: z.literal(1), name: z.string().max(100), description: z.string().max(1000),
-  theme: z.object({ board: z.string().regex(/^#[0-9a-f]{6}$/i), accent: z.string().regex(/^#[0-9a-f]{6}$/i), tileArt: z.literal('gorakhpur-postcards').optional() }),
+  theme: z.object({ board: z.string().regex(/^#[0-9a-f]{6}$/i), accent: z.string().regex(/^#[0-9a-f]{6}$/i), tileArt: z.literal('gorakhpur-postcards').optional(), showPropertySets: z.boolean().optional() }),
   startCash: integer, salary: integer,
   spaces: z.array(space).min(minBoardSpaces).max(maxBoardSpaces).refine((spaces) => validBoardSize(spaces.length)),
   sets: z.array(z.object({ id, name: z.string().max(100), color: z.string().regex(/^#[0-9a-f]{6}$/i), houseCost: integer })).max(20),

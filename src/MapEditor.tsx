@@ -10,7 +10,7 @@ import { flagOptions } from './FlagBadge';
 import { downloadMap } from './client/download-map';
 import { parseMap } from './game/map-schema';
 import { spacesPerSide } from './game/board-geometry';
-import type { BoardMap, Space } from './game/types';
+import { incomeTaxRate, type BoardMap, type Space } from './game/types';
 
 type Props = {
   map: BoardMap;
@@ -123,13 +123,21 @@ export function MapEditor({ map, errors, author, backLabel, onBack, onChange }: 
           {'price' in space && <label>Purchase price<input type="number" min="0" value={space.price} onChange={(event) => updateSpace({ ...space, price: Number(event.target.value) })} /></label>}
           <TransportFields space={space} map={map} onChange={updateSpace} />
           {space.type === 'property' && <PropertyFields space={space} map={map} onChange={onChange} updateSpace={updateSpace} />}
-          {(space.type === 'tax' || space.type === 'rebate') && <label>{space.type === 'tax' ? 'Tax amount' : 'Rebate amount'}<input type="number" min="0" value={space.amount} onChange={(event) => updateSpace({ ...space, amount: Number(event.target.value) })} /></label>}
+          {space.type === 'tax' && <label>Tax type<select value={space.cashRate ? 'cash' : 'fixed'} onChange={(event) => updateSpace(event.target.value === 'cash'
+            ? { ...space, amount: undefined, cashRate: [...incomeTaxRate] }
+            : { ...space, cashRate: undefined, amount: 100 })}><option value="fixed">Fixed amount</option><option value="cash">Percentage of cash</option></select></label>}
+          {space.type === 'tax' && space.cashRate && <div className="field-pair">
+            <label>Minimum rate (%)<input type="number" min="0" max="100" value={space.cashRate[0]} onChange={(event) => updateSpace({ ...space, cashRate: [Number(event.target.value), space.cashRate![1]] })} /></label>
+            <label>Maximum rate (%)<input type="number" min="0" max="100" value={space.cashRate[1]} onChange={(event) => updateSpace({ ...space, cashRate: [space.cashRate![0], Number(event.target.value)] })} /></label>
+          </div>}
+          {(space.type === 'rebate' || (space.type === 'tax' && !space.cashRate)) && <label>{space.type === 'tax' ? 'Tax amount' : 'Rebate amount'}<input type="number" min="0" value={space.amount} onChange={(event) => updateSpace({ ...space, amount: Number(event.target.value) })} /></label>}
         </section>}
         {section === 'Board' && <section className="panel editor-panel studio-fields" aria-label="Board settings">
           <label>Map name<input value={map.name} maxLength={100} onChange={(event) => onChange({ ...map, name: event.target.value })} /></label>
           <label>Map description<textarea value={map.description} maxLength={1000} onChange={(event) => onChange({ ...map, description: event.target.value })} /></label>
           <label>Salary for passing Start<input type="number" min="0" value={map.salary} onChange={(event) => onChange({ ...map, salary: Number(event.target.value) })} /></label>
           <label>Starting cash<input type="number" min="0" value={map.startCash} onChange={(event) => onChange({ ...map, startCash: Number(event.target.value) })} /></label>
+          <label className="tile-color-toggle"><input type="checkbox" checked={Boolean(map.theme.showPropertySets)} onChange={(event) => onChange({ ...map, theme: { ...map.theme, showPropertySets: event.target.checked || undefined } })} /> Show set details on property cards</label>
           <label>Board color<input className="color-input" type="color" value={map.theme.board} onChange={(event) => onChange({ ...map, theme: { ...map.theme, board: event.target.value } })} /></label>
         </section>}
         {section === 'Property sets' && <SetEditor map={map} onChange={onChange} />}

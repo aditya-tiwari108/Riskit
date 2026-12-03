@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { tokens, type TokenId } from './game/tokens';
 import { PlayerAvatar } from './PlayerAvatar';
 
@@ -23,7 +23,7 @@ export function TokenPicker({ selected, taken, busy, onSelect, onConfirm, onCanc
       </fieldset>
       <div className="appearance-actions">
         {onCancel && <button className="outline-button" disabled={busy} onClick={onCancel}>Cancel</button>}
-        <button className="primary" disabled={busy} onClick={onConfirm}>{onCancel ? 'Save token' : 'Enter lobby'} <ArrowRight size={17} aria-hidden="true" /></button>
+        <button className="primary" disabled={busy} onClick={onConfirm}>{onCancel ? <Check size={17} aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />}{onCancel ? 'Save token' : 'Enter lobby'}</button>
       </div>
     </div>
   </section>;

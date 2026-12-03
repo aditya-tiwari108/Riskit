@@ -24,7 +24,7 @@ const tax = (id: string, name: string, amount: number): Space => ({ id, name, ty
 
 const corners: Space[] = [
   { id: 'start', type: 'start', name: 'Start' },
-  { id: 'jail', type: 'jail', name: 'Jail / visiting' },
+  { id: 'jail', type: 'jail', name: 'Jail' },
   { id: 'vacation', type: 'parking', name: 'Vacation' },
   { id: 'go-to-jail', type: 'go-to-jail', name: 'Go to jail' },
 ];
@@ -64,7 +64,7 @@ function route(group: Group, stops: Record<number, Space>): BoardSide {
 }
 
 export const fourFrontiers = board(
-  'Four Frontiers', 'Every edge is one country-sized set. Travel stops, utilities, and draws break up the cities.',
+  'Four Frontiers', 'One country per side. Sets take five or six cities.',
   { board: '#1f1a20', accent: '#da9b82' }, 200,
   [
     route(district('australia', 'Australia', '#c59e61', 55, 60, [['Adelaide', 'AU'], ['Hobart', 'AU'], ['Perth', 'AU'], ['Brisbane', 'AU'], ['Sydney', 'AU']]),
@@ -82,7 +82,7 @@ export const fourFrontiers = board(
 );
 
 export const fortuneBelt = board(
-  'Fortune Belt', 'All sixteen cities line the top and bottom. Along both sides you face twelve card draws, taxes, and a rebate.',
+  'Fortune Belt', 'Two-city sets and twelve Surprise or Treasure spaces.',
   { board: '#1b1927', accent: '#e0b365' }, 180,
   [
     [district('france', 'Southern France', '#b875a1', 55, 70, [['Lyon', 'FR'], ['Marseille', 'FR']]),
@@ -111,7 +111,7 @@ function monument(id: string, name: string, flag: string, color: string, price: 
 }
 
 export const landmarkStakes = board(
-  'Landmark Stakes', 'A twelve-space board with seven high-priced landmarks and a single Surprise tile. Every deed is ready to build on.',
+  'Landmark Stakes', '12 spaces. Buy a landmark and build right away.',
   { board: '#1b251e', accent: '#d0c695' }, 160,
   [
     [monument('alhambra', 'Alhambra', 'ES', '#b7755c', 1200, 240), chance('lucky-stop')],

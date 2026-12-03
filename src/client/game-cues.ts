@@ -17,7 +17,7 @@ export function outcomeCue(entries: string[], context: CueContext = {}): Sound |
   if (context.releasedFromJail) return 'jailRelease';
   if (matches(/ went bankrupt\.$/)) return 'playerOut';
   if (matches(/ paid \$[1-9]\d* in rent to .+\.$/)) return context.rentReceived ? 'income' : 'rent';
-  if (matches(/ paid \$[1-9]\d* (?:in tax|to the bank|to leave jail|for repairs)\.$/)) return 'tax';
+  if (matches(/ paid \$[1-9]\d* (?:in tax(?: \(\d+% of cash\))?|to the bank|to leave jail|for repairs)\.$/)) return 'tax';
   if (matches(/ paid \$[1-9]\d* to another player\.$/)) return context.incomeReceived ? 'income' : 'tax';
   if (matches(/ bought .+ for \$\d+\.$| won the auction for \$\d+\.$/)) return 'purchase';
   if (matches(/ completed a trade\.$/)) return 'tradeAccept';

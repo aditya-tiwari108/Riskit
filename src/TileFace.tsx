@@ -69,12 +69,13 @@ function fitLoadedLabels() {
 
 export function tilePrice(space: Space) {
   if ('price' in space) return `$${space.price.toLocaleString()}`;
-  if ('amount' in space) return `${space.type === 'rebate' ? '+' : '−'}$${space.amount.toLocaleString()}`;
+  if (space.type === 'tax' && space.cashRate) return `${space.cashRate[0]}–${space.cashRate[1]}%`;
+  if (space.type === 'tax' || space.type === 'rebate') return `${space.type === 'rebate' ? '+' : '−'}$${space.amount.toLocaleString()}`;
   return undefined;
 }
 
 export function TileFace({ space }: { space: Space }) {
-  const lines = nameLines(space.name);
+  const lines = nameLines(space.type === 'jail' && space.name === 'Jail / visiting' ? 'Jail' : space.name);
   return <span className="tile-face">
     <span className="tile-copy">
       <span className="tile-icon"><TileIcon space={space} /></span>

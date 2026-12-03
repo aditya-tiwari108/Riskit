@@ -10,9 +10,16 @@ function oldWorldMap() {
     'community/doctor': 'Pay a $50 bill.',
   };
   map.theme = { board: '#0c0c0c', accent: '#bea98e' };
-  map.spaces = map.spaces.map((space) => space.type === 'card'
-    ? { ...space, name: space.deckId === 'chance' ? 'Opportunity' : 'Community' }
-    : space);
+  map.description = 'Travel the world and build your property empire.';
+  map.spaces = map.spaces.map((space) => {
+    if (space.type === 'card') return { ...space, name: space.deckId === 'chance' ? 'Opportunity' : 'Community' };
+    if (space.type === 'jail') return { ...space, name: 'Jail / visiting' };
+    if (space.type === 'tax' && space.id === 'income-tax') {
+      const { cashRate: _old, ...rest } = space;
+      return { ...rest, amount: 200 };
+    }
+    return space;
+  });
   map.decks = map.decks.map((deck) => ({
     ...deck,
     name: deck.id === 'chance' ? 'Opportunity' : 'Community',

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Asia",
-  "description": "Eight Asian countries, each with two or three cities. Collect every city in a country to complete its set.",
+  "description": "Eight countries with two or three cities per set.",
   "theme": {
     "board": "#132230",
     "accent": "#f2bd7d"
@@ -106,7 +106,10 @@
       "id": "income-tax",
       "type": "tax",
       "name": "Income tax",
-      "amount": 200
+      "cashRate": [
+        10,
+        15
+      ]
     },
     {
       "id": "west-station",
@@ -171,7 +174,7 @@
     {
       "id": "jail",
       "type": "jail",
-      "name": "Jail / visiting"
+      "name": "Jail"
     },
     {
       "id": "camellia",

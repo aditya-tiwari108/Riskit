@@ -211,6 +211,41 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .trade-pending{margin-top:12px;color:var(--ink);font-size:13px}.trade-pending p{margin:0}.trade-pending .trade-summary{margin-top:8px;font-size:12px}.trade-pending .trade-summary p+p{margin-top:7px}.trade-pending .inline-actions{margin-top:10px}
 .trade-dialog{width:min(650px,calc(100vw - 32px));max-height:min(760px,calc(100dvh - 32px));padding:22px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);box-shadow:0 24px 80px #0009;overflow:auto;overscroll-behavior:contain}
 .trade-dialog::backdrop{background:#080611bd;backdrop-filter:blur(3px)}
+.auction-dialog {
+  width:min(590px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); padding:24px;
+  border:1px solid var(--control-line); border-radius:14px; color:var(--ink); background:var(--surface);
+  box-shadow:0 24px 80px #000a; overflow:auto;
+}
+.auction-dialog::backdrop { background:#0c0c0cba; backdrop-filter:blur(4px); }
+.auction-heading { margin-bottom:18px; border-bottom:1px solid var(--line); padding-bottom:14px; }
+.auction-heading>span { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
+.auction-heading h2 { display:flex; align-items:center; gap:9px; margin:7px 0 0; font-size:clamp(21px,5vw,30px); overflow-wrap:anywhere; }
+.auction-heading h2 :is(.flag-badge,svg) { width:22px; height:22px; flex:none; }
+.auction-layout { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:20px; }
+.auction-leading { display:flex; align-items:center; gap:8px; min-height:58px; }
+.auction-leading .player-avatar { width:34px; height:34px; flex:none; }
+.auction-leading span,.auction-clock span,.auction-price span { display:block; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+.auction-leading strong { display:block; font-size:26px; font-variant-numeric:tabular-nums; }
+.auction-clock { display:grid; gap:5px; margin:12px 0; }
+.auction-clock progress { width:100%; height:5px; accent-color:var(--accent); }
+.auction-raises { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.auction-raises button { min-height:50px; padding:7px 3px; flex-direction:column; gap:2px; font-variant-numeric:tabular-nums; }
+.auction-raises small { font-size:10px; font-weight:600; }
+.auction-note { margin:8px 0 0; color:var(--muted); font-size:12px; }
+.auction-history { display:grid; align-content:start; gap:5px; min-height:104px; padding:0; margin:14px 0 0; list-style:none; }
+.auction-history li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:6px; align-items:center; font-size:12px; color:var(--muted); }
+.auction-history li:first-child { color:var(--ink); }
+.auction-history li .player-avatar { width:15px; height:15px; }
+.auction-history li span { overflow-wrap:anywhere; }
+.auction-deed { align-self:start; border:1px solid var(--line); border-top:3px solid var(--deed-accent); border-radius:7px; background:var(--raised); }
+.auction-deed>p,.auction-price { padding:10px 12px; }
+.auction-deed>p { color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
+.auction-price { display:flex; align-items:baseline; justify-content:space-between; gap:5px; border-top:1px solid var(--line); }
+@media(max-width:500px) {
+  .auction-dialog { padding:16px; }
+  .auction-layout { grid-template-columns:1fr; gap:14px; }
+  .auction-history { min-height:0; }
+}
 .trade-dialog.is-picking{width:min(360px,calc(100vw - 32px))}
 .trade-dialog header{display:flex;justify-content:center;align-items:center;position:relative;margin-bottom:18px}.trade-dialog h2{margin:0;font:700 18px 'DM Sans',sans-serif;color:var(--muted)}.trade-close{position:absolute;right:0;top:-5px;display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:50%;background:var(--raised);color:var(--ink)}.trade-close:hover{background:var(--line)}
 .trade-picker{max-width:360px;margin:auto}.trade-picker p{text-align:center;font-size:14px;color:var(--ink);margin:0 0 15px}.trade-player{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px;padding:9px;border:0;border-radius:7px;background:var(--raised);color:var(--ink);font-weight:700}.trade-player:hover{background:var(--line)}.trade-player .player-token{width:27px;height:27px;font-size:11px}
@@ -328,10 +363,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .owned-list button[aria-expanded="true"] { background:#ffffff16; box-shadow:inset 2px 0 var(--accent); }
 .deed-popover {
   --deed-width:min(312px,calc(100vw - 20px));
-  --deed-height:min(470px,calc(100dvh - 24px));
-  position:fixed; inset:0; margin:auto; width:var(--deed-width); max-height:var(--deed-height);
+  position:fixed; inset:0; margin:auto; width:var(--deed-width); height:fit-content; max-height:none;
   anchor-name:none; position-anchor:--open-deed-origin;
-  overflow:auto; overscroll-behavior:contain; padding:0; border:1px solid var(--line);
+  overflow:visible; padding:0; border:0; background:none;
+}
+.deed-card {
+  width:var(--deed-width); margin:0 auto; overflow:clip; border:1px solid var(--line);
   border-radius:12px; color:var(--ink);
   background:linear-gradient(146deg,color-mix(in oklab,var(--deed-accent) 14%,var(--surface)),var(--surface) 60%,var(--page));
   box-shadow:0 14px 44px #0a061ac9,0 2px 6px #0805118a;
@@ -366,7 +403,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .deed-secondary button { border-color:#ffffff26; background:var(--raised); }
 .deed-note,.deed-space-note { margin:0; font-size:12px; line-height:1.35; color:var(--muted); }
 .deed-error { color:#ffc5c9; }
-.deed-popover>.deed-note,.deed-space-note { margin:10px 13px 13px; }
+.deed-card>.deed-note,.deed-space-note { margin:10px 13px 13px; }
 .deed-footer { display:grid; gap:10px; padding:11px 13px 13px; border-top:1px solid #ffffff1e; background:#0002; }
 .deed-owner { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
 .deed-owner strong { display:flex; align-items:center; gap:6px; color:#fff; overflow-wrap:anywhere; }
@@ -379,7 +416,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
     .deed-popover {
       inset:auto; margin:0;
       left:clamp(10px,calc(anchor(left) - var(--deed-width) - 10px),calc(100vw - var(--deed-width) - 10px));
-      top:clamp(10px,calc(anchor(center) - 190px),calc(100dvh - var(--deed-height) - 10px));
+      top:clamp(10px,calc(anchor(center) - var(--deed-height) / 2),calc(100dvh - var(--deed-height) - 10px));
     }
     .deed-popover[data-placement="right"] { left:clamp(10px,calc(anchor(right) + 10px),calc(100vw - var(--deed-width) - 10px)); }
     .deed-popover:is([data-placement="top"],[data-placement="bottom"]) {
@@ -392,6 +429,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   }
 }
 @media(max-width:720px) {
-  .deed-popover { inset:auto 10px 10px; margin:0 auto; max-height:68dvh; }
+  .deed-popover { inset:auto 10px 10px; margin:0 auto; }
 }
+.deed-popover[data-tall] { inset:0; margin:0; width:auto; height:auto; padding:12px 0; overflow:auto; overscroll-behavior:contain; background:#0008; }
 @media(prefers-reduced-motion:reduce) { .deed-popover:popover-open { animation:none; } }

@@ -1,13 +1,18 @@
 export type ColorSet = { id: string; name: string; color: string; houseCost: number };
 export const transportModes = ['air', 'rail', 'bus'] as const;
 export type TransportMode = typeof transportModes[number];
+export type CashTaxRate = [min: number, max: number];
+export const incomeTaxRate: CashTaxRate = [10, 15];
 
 export type Space = (
   | { id: string; type: 'start' | 'jail' | 'parking' | 'go-to-jail'; name: string }
   | { id: string; type: 'property'; name: string; setId: string; price: number; rent: [number, number, number, number, number, number] }
   | { id: string; type: 'station'; name: string; price: number; rents?: number[]; mode?: TransportMode }
   | { id: string; type: 'utility'; name: string; price: number; multipliers?: [number, number] }
-  | { id: string; type: 'tax' | 'rebate'; name: string; amount: number }
+  | { id: string; type: 'rebate'; name: string; amount: number }
+  | ({ id: string; type: 'tax'; name: string } & (
+      { amount: number; cashRate?: never } | { cashRate: CashTaxRate; amount?: never }
+    ))
   | { id: string; type: 'card'; name: string; deckId: string }
 ) & { flag?: string; tileColor?: string };
 
@@ -26,7 +31,7 @@ export type BoardMap = {
   version: 1;
   name: string;
   description: string;
-  theme: { board: string; accent: string; tileArt?: 'gorakhpur-postcards' };
+  theme: { board: string; accent: string; tileArt?: 'gorakhpur-postcards'; showPropertySets?: boolean };
   startCash: number;
   salary: number;
   spaces: Space[];
@@ -45,6 +50,7 @@ export type GameSettings = {
   mortgage: boolean;
   evenBuild: boolean;
   startingCash: number;
+  passStartCash?: number;
   randomizeOrder: boolean;
 };
 
@@ -53,3 +59,5 @@ export const defaultSettings: GameSettings = {
   vacationCash: false, auction: true, noRentInJail: false, mortgage: true,
   evenBuild: true, startingCash: 1500, randomizeOrder: true,
 };
+
+export const startPayout = (map: BoardMap, settings: GameSettings) => settings.passStartCash ?? map.salary;

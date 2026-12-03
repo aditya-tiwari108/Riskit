@@ -16,7 +16,7 @@ it.each([...mapPresets, ...featuredCommunityMaps])('$map.name imports and passes
   expect(validateMap(imported!)).toEqual([]);
 });
 
-it.each(featuredCommunityMaps.filter(({ id }) => id !== 'grand-tour'))('$map.name keeps each geographic set together', ({ map }) => {
+it.each(featuredCommunityMaps)('$map.name keeps each geographic set together', ({ map }) => {
   for (const set of map.sets) {
     const positions = map.spaces.flatMap((space, index) => space.type === 'property' && space.setId === set.id ? [index] : []);
     expect(positions.length).toBeGreaterThanOrEqual(2);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { UsersRound, KeyRound, Bot, Coins, Palmtree, Gavel, LockKeyhole, HandCoins, House, Shuffle, WalletCards, MapPinned, type LucideIcon } from 'lucide-react';
+import { UsersRound, KeyRound, Bot, Coins, Palmtree, Gavel, LockKeyhole, HandCoins, House, Shuffle, WalletCards, MapPinned, Flag, type LucideIcon } from 'lucide-react';
 import type { BoardMap, GameSettings } from './game/types';
 import { validateMap } from './game/validate-map';
 import { MapLibrary } from './MapLibrary';
@@ -37,6 +37,7 @@ export function LobbySettings({ settings, map, savedMap, host, busy, playerCount
     startingCash: settings.startingCash === map.startCash ? next.startCash : settings.startingCash,
   }, next);
   const cashOptions = [...new Set([500, 1000, 1500, 2000, 2500, 3000, map.startCash, settings.startingCash])].sort((a, b) => a - b);
+  const payoutOptions = [...new Set([0, 50, 100, 150, 200, 250, 300, 500, 1000, settings.passStartCash ?? map.salary])].sort((a, b) => a - b);
   const canUseSaved = host && canonical(map) !== canonical(savedMap) && validateMap(savedMap).length === 0;
   return <section className="panel lobby-settings" aria-label="Game settings">
     <div className="lobby-settings-heading"><div><span className="section-number">THE RULES</span><h2>Game settings</h2></div><span>{host ? 'Host controls' : 'Set by host'}</span></div>
@@ -47,6 +48,7 @@ export function LobbySettings({ settings, map, savedMap, host, busy, playerCount
     <div className="lobby-rules-title">Gameplay rules</div>
     {rules.slice(2).map((rule) => <Rule key={rule.key} title={rule.title} description={rule.description} icon={rule.icon} checked={Boolean(settings[rule.key])} disabled={disabled} onChange={(checked) => onChange({ ...settings, [rule.key]: checked }, map)} />)}
     <div className="lobby-setting"><WalletCards className="setting-icon" size={18} aria-hidden="true" /><div className="setting-copy"><strong>Starting cash</strong><small>Each player starts with this amount.</small></div><select aria-label="Starting cash" value={settings.startingCash} disabled={disabled} onChange={(event) => onChange({ ...settings, startingCash: Number(event.target.value) }, map)}>{cashOptions.map((amount) => <option key={amount} value={amount}>${amount}</option>)}</select></div>
+    <div className="lobby-setting"><Flag className="setting-icon" size={18} aria-hidden="true" /><div className="setting-copy"><strong>Passing Start</strong><small>Cash collected for completing a lap.</small></div><select aria-label="Passing Start" value={settings.passStartCash ?? ''} disabled={disabled} onChange={(event) => onChange({ ...settings, passStartCash: event.target.value === '' ? undefined : Number(event.target.value) }, map)}><option value="">Map default (${map.salary.toLocaleString()})</option>{payoutOptions.map((amount) => <option key={amount} value={amount}>${amount.toLocaleString()}</option>)}</select></div>
   </section>;
 }
 

@@ -12,6 +12,7 @@ export const mapPresets: readonly CatalogMap[] = [
   { id: 'four-frontiers', map: fourFrontiers },
   { id: 'fortune-belt', map: fortuneBelt },
   { id: 'landmark-stakes', map: landmarkStakes },
+  { id: 'grand-tour', map: classicMap },
 ];
 
 export const featuredCommunityMaps: readonly CatalogMap[] = [
@@ -19,5 +20,4 @@ export const featuredCommunityMaps: readonly CatalogMap[] = [
   { id: 'asia', map: asia as BoardMap },
   { id: 'uttar-pradesh', map: uttarPradesh as BoardMap },
   { id: 'gorakhpur', map: gorakhpur as BoardMap },
-  { id: 'grand-tour', map: classicMap },
 ];

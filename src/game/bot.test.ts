@@ -4,6 +4,7 @@ import { defaultSettings } from './types';
 import { newGame, proposeTrade } from './turns';
 import { stepBot } from './bot';
 import { advanceBots } from '../server/commands';
+import { auctionBotOffer } from './auction';
 
 it('makes bot trade outcomes visible and exchanges a fair offer', () => {
   const game = newGame(classicMap, { ...defaultSettings, randomizeOrder: false, allowBots: true }, [{ id: 'human', name: 'Human' }, { id: 'bot', name: 'Bot', isBot: true }]);
@@ -61,7 +62,8 @@ it('completes seeded games without getting stuck', () => {
     const random = (max: number) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return Math.floor(seed / 0x100000000 * max); };
     let state = newGame(classicMap, { ...defaultSettings, allowBots: true }, [{ id: 'a', name: 'A', isBot: true }, { id: 'b', name: 'B', isBot: true }, { id: 'c', name: 'C', isBot: true }], random);
     for (let steps = 0; steps < 10000 && state.phase !== 'finished'; steps++) {
-      const next = advanceBots(state, random);
+      const now = state.auction?.id ? auctionBotOffer(state) ? state.auction.botBidAt : state.auction.closesAt : Date.now();
+      const next = advanceBots(state, random, 1, now);
       if (next === state) throw new Error(`Bot stopped during ${state.phase}.`);
       state = next;
     }
@@ -82,7 +84,8 @@ it('completes games with different house rules and player counts', () => {
     const players = Array.from({ length: playerCount }, (_, index) => ({ id: `bot-${index}`, name: `Bot ${index}`, isBot: true }));
     let state = newGame(classicMap, settings, players, random);
     for (let steps = 0; steps < 15000 && state.phase !== 'finished'; steps++) {
-      const next = advanceBots(state, random);
+      const now = state.auction?.id ? auctionBotOffer(state) ? state.auction.botBidAt : state.auction.closesAt : Date.now();
+      const next = advanceBots(state, random, 1, now);
       if (next === state) throw new Error(`Scenario ${scenario}: bot stopped during ${state.phase}.`);
       state = next;
       if (steps % 25 === 0) {
