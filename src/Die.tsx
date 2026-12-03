@@ -1,55 +1,39 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { pips } from './game/dice';
 
-export const diceFlightDuration = 600;
-const faces = [2, 5, 3, 4, 1, 6];
-const pips: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-const resultUp: Record<number, string> = {
-  1: 'rotateX(0deg)', 2: 'rotateX(90deg)', 3: 'rotateZ(-90deg)',
-  4: 'rotateZ(90deg)', 5: 'rotateX(-90deg)', 6: 'rotateX(180deg)',
-};
-const view = 'rotateX(-42deg) rotateY(-35deg)';
+type DiceSurface = NonNullable<ReturnType<typeof import('./client/dice-renderer').attachDie>>;
 
 export function Die({ value, rolling = false, direction = 1 }: { value: number; rolling?: boolean; direction?: -1 | 1 }) {
-  const cube = useRef<HTMLSpanElement>(null);
-  const wasRolling = useRef(false);
-  const yaw = useRef(0);
-  const settled = `${view} rotateY(${yaw.current}deg) ${resultUp[value]}`;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const surface = useRef<DiceSurface | null>(null);
+  const latest = useRef({ value, rolling, direction });
+  latest.current = { value, rolling, direction };
+  const [painted, setPainted] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    void import('./client/dice-renderer').then(({ attachDie }) => {
+      if (!mounted || !canvas.current) return;
+      const { value, rolling, direction } = latest.current;
+      surface.current = attachDie(canvas.current, value, setPainted);
+      surface.current?.sync(value, rolling, direction);
+    }).catch(() => { /* The flat face remains readable if WebGL is unavailable. */ });
+    return () => {
+      mounted = false;
+      surface.current?.dispose();
+      surface.current = null;
+    };
+  }, []);
 
   useLayoutEffect(() => {
-    const node = cube.current;
-    if (!node || wasRolling.current === rolling) return;
-    wasRolling.current = rolling;
-    const pose = getComputedStyle(node).transform;
-    node.getAnimations().forEach((animation) => animation.cancel());
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    surface.current?.sync(value, rolling, direction);
+  }, [value, rolling, direction]);
 
-    if (!rolling) {
-      node.animate([{ transform: pose }, { transform: settled }], { duration: 145, easing: 'ease-out' });
-      return;
-    }
-
-    // This varies the presentation only. The server supplies the actual dice values.
-    const drift = direction * (10 + Math.random() * 22);
-    const height = 42 + Math.random() * 32;
-    const axis = `${.45 + Math.random() * .55}, ${Math.random() - .5}, ${drift < 0 ? -.66 : .66}`;
-    const spin = 440 + Math.random() * 230;
-    yaw.current = Math.round((Math.random() - .5) * 36);
-    const frame = (x: number, y: number, angle: number) => `translate(${x}%, ${y}%) ${view} rotate3d(${axis}, ${angle}deg)`;
-    node.animate([
-      { transform: pose, offset: 0, easing: 'cubic-bezier(.13,.65,.35,1)' },
-      { transform: frame(drift * .48, -height, spin * .37), offset: .37, easing: 'cubic-bezier(.55,.03,.93,.63)' },
-      { transform: frame(drift, 0, spin * .77), offset: .76, easing: 'ease-out' },
-      { transform: frame(drift * .83, -12, spin * .91), offset: .88, easing: 'ease-in' },
-      { transform: frame(drift * .68, 0, spin), offset: 1 },
-    ], { duration: diceFlightDuration, fill: 'forwards' });
-  }, [rolling, settled, direction]);
-
-  return <span className="die-scene" data-rolling={rolling} aria-label={rolling ? 'Rolling die' : `Die showing ${value} on top`}>
+  return <span className="die-scene" data-rolling={rolling} data-rendered={painted} role="img" aria-label={rolling ? 'Rolling die' : `Die showing ${value} on top`}>
     <span className="die-shadow" aria-hidden="true" />
-    <span ref={cube} className="die-cube" style={{ transform: settled }} aria-hidden="true">
-      {faces.map((face, index) => <span className={`die-face die-face-${index}`} key={face} data-top={face === value}>
-        {Array.from({ length: 9 }, (_, spot) => <span key={spot} className={pips[face].includes(spot) ? 'pip' : ''} />)}
-      </span>)}
-    </span>
+    <canvas ref={canvas} className="die-canvas" aria-hidden="true" />
+    {!painted && <span className="die-fallback" aria-hidden="true">
+      {Array.from({ length: 9 }, (_, spot) => <span key={spot} className={pips[value].includes(spot) ? 'pip' : ''} />)}
+    </span>}
   </span>;
 }

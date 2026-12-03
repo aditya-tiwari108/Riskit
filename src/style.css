@@ -66,16 +66,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#e3c
 /* Six actual faces give the dice depth while the roll is in flight. */
 .center-dice{gap:clamp(20px,4cqw,40px);padding:14px 10px}
 .die-scene{--die-size:clamp(38px,7cqw,66px);width:var(--die-size);height:var(--die-size);display:block;perspective:300px;filter:drop-shadow(0 10px 8px #0009)}
-.die-cube{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d}
-.die-face{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:15%;gap:5%;border-radius:18%;background:linear-gradient(135deg,#fff,#ddd9d1);box-shadow:inset 0 0 0 1px #ccc8c0,inset -4px -5px 7px #bdb9b1}
-.die-face span{width:65%;height:65%;align-self:center;justify-self:center;border-radius:50%}
-.die-face .pip{background:#262320;box-shadow:inset 0 1px 1px #0008}
-.die-face-0{transform:translateZ(calc(var(--die-size)/2))}
-.die-face-1{transform:rotateY(180deg) translateZ(calc(var(--die-size)/2))}
-.die-face-2{transform:rotateY(90deg) translateZ(calc(var(--die-size)/2))}
-.die-face-3{transform:rotateY(-90deg) translateZ(calc(var(--die-size)/2))}
-.die-face-4{transform:rotateX(90deg) translateZ(calc(var(--die-size)/2))}
-.die-face-5{transform:rotateX(-90deg) translateZ(calc(var(--die-size)/2))}
 .mini-token{animation:token-hop .12s ease-out}
 @keyframes token-hop{from{transform:translateY(-7px) scale(.85)}to{transform:translateY(0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.mini-token{animation:none}}

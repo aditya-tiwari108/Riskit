@@ -7,7 +7,8 @@ import { Board } from './Board';
 import { LobbySettings } from './LobbySettings';
 import { RoomChat } from './RoomChat';
 import { TokenPicker } from './TokenPicker';
-import { Die, diceFlightDuration } from './Die';
+import { Die } from './Die';
+import { diceFlightDuration, dieLandingTime } from './game/dice';
 import { CardEmblem, deckStyle } from './CardEmblem';
 import { tokenColors, tokens, type TokenId } from './game/tokens';
 import type { BoardMap, Space } from './game/types';
@@ -22,7 +23,6 @@ import { normalizeRoomCode } from './game/room-code';
 
 type Props = { initialRoom: RoomView; inviteSecret: string | null; savedMap: BoardMap; onEditMap: (room: RoomView) => void; onExit: () => void };
 const dollars = (value: number) => `$${value.toLocaleString()}`;
-const dieLandingTime = 145;
 const diceReadTime = 180;
 const buildingLabel = (level: number) => level === 5 ? 'hotel' : level === 1 ? '1 house' : `${level} houses`;
 type Movement = { id: string; path: number[]; teleport: boolean };
@@ -509,15 +509,9 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
             <Die value={displayDice[0]} rolling={diceRolling} direction={-1} />
             <Die value={displayDice[1]} rolling={diceRolling} />
           </div>
-          <div className="roll-caption" role="status" aria-atomic="true">
-            {displayRoll && !diceRolling && <>
-              <span className="roll-player">{displayRoll.player === me?.name ? 'You' : displayRoll.player}</span><span className="sr-only"> rolled </span>
-              <strong>{displayDice[0]} + {displayDice[1]} = {displayDice[0] + displayDice[1]}</strong>
-              {displayRoll.utility ? <span>Utility roll</span> : displayDice[0] === displayDice[1] && (
-                <span>{hasExtraRoll && displayRoll.player === current?.name ? 'Doubles · Extra roll' : 'Doubles'}</span>
-              )}
-            </>}
-          </div>
+          <span className="sr-only" role="status" aria-atomic="true">
+            {displayRoll && !diceRolling && `${displayRoll.player} rolled ${displayDice[0]} and ${displayDice[1]}.`}
+          </span>
         </div>
         <section className="panel action-panel turn-actions" aria-label="Current turn">
           {presentingTurn ? (
@@ -576,7 +570,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
           ))}
         </section>
         <div className="center-log" aria-label="Recent moves">
-          {visibleLog.slice(-4).reverse().map((entry, index) => <div key={`${index}-${entry}`}>{entry}</div>)}
+          {visibleLog.filter((entry) => !readRoll(entry)).slice(-4).reverse().map((entry, index) => <div key={`${index}-${entry}`}>{entry}</div>)}
         </div>
       </div>
     </div>{cardReveal && <div key={cardReveal.id} className={`card-reveal ${deckStyle(cardReveal.deckId)}`}>
