@@ -105,8 +105,8 @@ const previousClassicMap: BoardMap = {
   ],
 };
 
-// Keep these outcomes aligned with the classic board behavior seen in play.
-export const classicMap: BoardMap = {
+// Recognize the earlier bundled wording when restoring saved boards.
+const previousCardCopy: BoardMap = {
   ...previousClassicMap,
   decks: previousClassicMap.decks.map((deck) => ({
     ...deck,
@@ -119,6 +119,7 @@ export const classicMap: BoardMap = {
     }),
   })),
 };
+export const classicMap = previousClassicMap;
 
 // Preserve edits while updating the old bundled city map only when its space names remain untouched.
 const legacyPlaces: Record<string, string> = {
@@ -170,7 +171,7 @@ export function upgradeLegacyMap(map: BoardMap): BoardMap {
   previousWorld.decks = previousWorld.decks.map((deck) => ({ ...deck, name: deck.id === 'chance' ? 'Opportunity' : 'Community' }));
   const canonical = (value: unknown) => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
     ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
-  if (canonical(map) === canonical(previousClassicMap)) return structuredClone(classicMap);
+  if ([previousClassicMap, previousCardCopy].some((bundled) => canonical(map) === canonical(bundled))) return structuredClone(classicMap);
   const previousSlate = structuredClone(previousClassicMap);
   previousSlate.theme = { board: '#172326', accent: '#ebd3a2' };
   if (canonical(map) === canonical(previousSlate)) return structuredClone(classicMap);

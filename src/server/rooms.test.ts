@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { classicMap } from '../game/classic-map';
 import { defaultSettings } from '../game/types';
-import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, sendChat, startRoom, updateLobby, type RoomStore, type StoredRoom } from './rooms';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, selectToken, sendChat, startRoom, updateLobby, type RoomStore, type StoredRoom } from './rooms';
 
 class MemoryStore implements RoomStore {
   room: StoredRoom | null = null;
@@ -37,6 +37,23 @@ it('joins a private room by its short code and rejects incorrect codes', async (
   expect(guest.id).toBe(created.room.id);
   expect(guest.seats).toHaveLength(2);
   expect(guest).not.toHaveProperty('inviteSecret');
+});
+
+it('keeps lobby token choices in sync and rejects a color claimed by another seat', async () => {
+  const store = new MemoryStore();
+  const { room, inviteSecret } = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: defaultSettings });
+  await joinRoomByCode(store, 'guest', inviteSecret, 'Guest');
+  const claims = await Promise.allSettled([
+    selectToken(store, 'host', room.id, crypto.randomUUID(), 'orchid'),
+    selectToken(store, 'guest', room.id, crypto.randomUUID(), 'orchid'),
+  ]);
+  expect(claims.map((claim) => claim.status).sort()).toEqual(['fulfilled', 'rejected']);
+  const host = await getRoom(store, 'host', room.id);
+  const guest = await getRoom(store, 'guest', room.id);
+  expect(host.seats).toEqual(guest.seats);
+  expect(host.seats.filter((seat) => seat.token === 'orchid')).toHaveLength(1);
+  await startRoom(store, 'host', room.id, crypto.randomUUID());
+  await expect(selectToken(store, 'host', room.id, crypto.randomUUID(), 'lagoon')).rejects.toThrow('already started');
 });
 
 it('publishes the drawn card to other players without revealing the deck order', async () => {

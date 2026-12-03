@@ -6,6 +6,10 @@ import { FlagBackdrop, FlagBadge } from './FlagBadge';
 import { Board } from './Board';
 import { LobbySettings } from './LobbySettings';
 import { RoomChat } from './RoomChat';
+import { TokenPicker } from './TokenPicker';
+import { Die, diceFlightDuration } from './Die';
+import { CardEmblem, deckStyle } from './CardEmblem';
+import { tokenColors, tokens, type TokenId } from './game/tokens';
 import type { BoardMap, Space } from './game/types';
 import { boardTextColor } from './board-color';
 import { cardPath, newLogEntries, readRoll, rollPath, slideDuration, slideKeyframes } from './game/visual-motion';
@@ -18,8 +22,7 @@ import { normalizeRoomCode } from './game/room-code';
 
 type Props = { initialRoom: RoomView; inviteSecret: string | null; savedMap: BoardMap; onEditMap: (room: RoomView) => void; onExit: () => void };
 const dollars = (value: number) => `$${value.toLocaleString()}`;
-const playerColors = ['#c34848', '#5a99da', '#c63fa2', '#ffc73f', '#73e85d', '#7f5ada', '#ff843f', '#7fe7f5'];
-const rollDuration = 600;
+const dieLandingTime = 145;
 const diceReadTime = 180;
 const buildingLabel = (level: number) => level === 5 ? 'hotel' : level === 1 ? '1 house' : `${level} houses`;
 type Movement = { id: string; path: number[]; teleport: boolean };
@@ -60,6 +63,8 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const previousGame = useRef(initialRoom.state);
   const attemptedDrawVersion = useRef<number | null>(null);
   const [selected, setSelected] = useState(0);
+  const [tokenDraft, setTokenDraft] = useState<TokenId>();
+  const [editingToken, setEditingToken] = useState(false);
   const [lobbySelected, setLobbySelected] = useState<number | null>(null);
   const [bid, setBid] = useState(10);
   const [tradeTarget, setTradeTarget] = useState('');
@@ -199,7 +204,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       if (isRoll) rollTimer.current = window.setTimeout(() => {
         setRolling(false);
         localRollStarted.current = null;
-      }, Math.max(0, rollDuration - (performance.now() - rollStarted)));
+      }, Math.max(0, diceFlightDuration - (performance.now() - rollStarted)));
     }
   }
   const act = (command: Record<string, unknown>) => send({ type: 'act', version: room.version, command });
@@ -308,14 +313,14 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     let readyAt = now;
     if (lastRoll) {
       setDisplayRoll(lastRoll);
-      const settledAt = Math.max(now, (localRollStarted.current ?? now) + rollDuration);
+      const settledAt = Math.max(now, (localRollStarted.current ?? now) + diceFlightDuration);
       readyAt = settledAt + diceReadTime;
-      motionQueue.current.push({ readyAt: settledAt, onArrival: () => playSound('diceSettle') });
+      motionQueue.current.push({ readyAt: settledAt + dieLandingTime, onArrival: () => playSound('diceSettle') });
       if (localRollStarted.current === null) {
         playSound('dice');
         setRollingReplay(true);
         if (replayTimer.current !== null) window.clearTimeout(replayTimer.current);
-        replayTimer.current = window.setTimeout(() => setRollingReplay(false), rollDuration);
+        replayTimer.current = window.setTimeout(() => setRollingReplay(false), diceFlightDuration);
       }
     }
     const knownDraws = new Set(old?.cardDraws?.map((draw) => draw.id));
@@ -419,18 +424,74 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     void act({ type: 'draw' });
   }, [game?.phase, myTurn, busy, moving, rolling, rollingReplay, room.version]);
   const roomControls = <div className="room-tools">
-    <button className="room-icon-button" aria-label="Back home" title="Back home" onClick={onExit}><ArrowLeft size={17} /></button>
+    <button className="room-icon-button" aria-label="Back home" title="Back home" onClick={() => room.status === 'lobby' ? void leave() : onExit()}><ArrowLeft size={17} /></button>
     <button className="room-icon-button" aria-label={soundOn ? 'Mute sound' : 'Turn sound on'} title={soundOn ? 'Mute sound' : 'Turn sound on'} onClick={() => { setSoundEnabled(!soundOn); setSoundOn(!soundOn); }}>{soundOn ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>
     <button className="room-icon-button" aria-label="Refresh room" title="Refresh room" onClick={() => void refresh()}><RefreshCw size={17} /></button>
   </div>;
+  const mySeat = room.seats.find((seat) => seat.id === room.yourSeatId);
+  const choosingToken = room.status === 'lobby' && (!mySeat?.token || editingToken);
+  const reservedTokens = new Set(room.seats.filter((seat) => seat.id !== room.yourSeatId).flatMap((seat) => seat.token ? [seat.token] : []));
+  const proposedToken = tokenDraft ?? mySeat?.token;
+  const selectedToken = proposedToken && !reservedTokens.has(proposedToken) ? proposedToken : tokens.find((token) => !reservedTokens.has(token.id))!.id;
+  const colors = tokenColors(room.seats);
+  const playerColor = (id?: string) => colors.get(id ?? '') ?? tokens[0].color;
+  const lobbySpace = lobbySelected === null ? null : room.map.spaces[lobbySelected];
   return <main className="online-page">{connectionError && <div className="online-error" role="status">Connection interrupted. Trying to reconnect…</div>}{error && <div className="online-error" role="alert">{error}</div>}
-    {room.status === 'lobby' && <div className="lobby-layout"><div className="room-left">{sharePanel}<RoomChat room={room} send={sendMessage} controls={roomControls} /></div><div className="lobby-board"><Board map={room.map} selectLabel="Inspect" selected={lobbySelected ?? undefined} onSelect={setLobbySelected}><div className="center-dice"><Die value={1} /><Die value={1} /></div>{host ? <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}>Start game</button> : <p>Waiting for the host</p>}<p>Joined room {(roomCode || room.id.slice(0, 8)).toUpperCase()}</p></Board>{lobbySelected !== null && <div className="lobby-deed panel property-card" style={{ "--deed-color": room.map.spaces[lobbySelected].type === "property" ? room.map.sets.find((set) => set.id === (room.map.spaces[lobbySelected] as Extract<Space, { type: "property" }>).setId)?.color : "#66738a" } as React.CSSProperties}><FlagBackdrop code={room.map.spaces[lobbySelected].flag} /><button className="deed-close" aria-label="Close property details" onClick={() => setLobbySelected(null)}><X size={16} /></button><div className="section-number">PROPERTY DETAILS</div><h2><FlagBadge code={room.map.spaces[lobbySelected].flag} />{room.map.spaces[lobbySelected].name}</h2>{'price' in room.map.spaces[lobbySelected] && <p>Price {dollars((room.map.spaces[lobbySelected] as Extract<Space, { price: number }>).price)}</p>}<SpaceDetails space={room.map.spaces[lobbySelected]} map={room.map} /></div>}</div><div className="lobby-panels"><section className="panel lobby-main"><h1>Players</h1><div className="lobby-list">{room.seats.map((seat, index) => <div className="lobby-seat" key={seat.id}><span className={`player-token token-${index % 8}`}>{seat.name.slice(0, 1).toUpperCase()}</span><div><strong>{seat.name}</strong><small>{seat.id === room.hostSeatId ? 'Host' : seat.isBot ? 'Bot' : 'Player'}{seat.id === room.yourSeatId ? ' · You' : ''}</small></div>{host && seat.isBot && <button className="text-button remove-bot" disabled={busy} onClick={() => void send({ type: 'remove-bot', seatId: seat.id })}>Remove</button>}</div>)}{Array.from({ length: room.settings.maxPlayers - room.seats.length }, (_, index) => <div className="lobby-seat empty" key={index}><span className="empty-token">+</span><div><strong>Open seat</strong><small>Waiting for a player</small></div></div>)}</div><div className="lobby-actions"><button className="outline-button" disabled={busy} onClick={() => void leave()}>Leave room</button>{host && room.settings.allowBots && room.seats.length < room.settings.maxPlayers && <button className="outline-button" disabled={busy} onClick={() => void send({ type: 'add-bot', name: `Bot ${room.seats.filter((seat) => seat.isBot).length + 1}` })}><Plus size={16} /> Add bot</button>}{host && <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}>Start game</button>}</div>{!host && <p className="muted">The host will start the game.</p>}</section></div><LobbySettings settings={room.settings} map={room.map} savedMap={savedMap} host={host} busy={busy} playerCount={room.seats.length} onChange={(settings, map) => void send({ type: "update-lobby", version: room.version, settings, map })} onEditMap={() => onEditMap(room)} /></div>}
+    {room.status === 'lobby' && <div className="lobby-layout">
+      <div className="room-left">
+        {sharePanel}
+        <RoomChat room={room} send={sendMessage} controls={roomControls} canChat={!choosingToken} />
+      </div>
+      <div className="lobby-board">
+        {choosingToken ? <TokenPicker selected={selectedToken} taken={reservedTokens} busy={busy} initial={mySeat?.name.slice(0, 1).toUpperCase() ?? 'R'} onSelect={setTokenDraft}
+          onConfirm={async () => {
+            if (await send({ type: 'select-token', token: selectedToken })) {
+              setEditingToken(false);
+              setTokenDraft(undefined);
+            }
+          }}
+          onCancel={mySeat?.token ? () => { setEditingToken(false); setTokenDraft(undefined); } : undefined}
+        /> : <>
+          <Board map={room.map} selectLabel="Inspect" selected={lobbySelected ?? undefined} onSelect={setLobbySelected}>
+            <div className="center-dice"><Die value={1} /><Die value={1} /></div>
+            {host ? <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}>Start game</button> : <p>Waiting for the host</p>}
+            <p>Room {(roomCode || room.id.slice(0, 8)).toUpperCase()}</p>
+          </Board>
+          {lobbySpace && <div className="lobby-deed panel property-card" style={{ '--deed-color': lobbySpace.type === 'property' ? room.map.sets.find((set) => set.id === lobbySpace.setId)?.color : '#66738a' } as React.CSSProperties}>
+            <FlagBackdrop code={lobbySpace.flag} />
+            <button className="deed-close" aria-label="Close property details" onClick={() => setLobbySelected(null)}><X size={16} /></button>
+            <h2><FlagBadge code={lobbySpace.flag} />{lobbySpace.name}</h2>
+            {'price' in lobbySpace && <p>Price {dollars(lobbySpace.price)}</p>}
+            <SpaceDetails space={lobbySpace} map={room.map} />
+          </div>}
+        </>}
+      </div>
+      <div className="lobby-panels">
+        <section className="panel lobby-main">
+          <h1>Players</h1>
+          <div className="lobby-list">{room.seats.map((seat) => (
+            <div className="lobby-seat" key={seat.id}>
+              <span className="player-token" style={{ background: playerColor(seat.id) }}>{seat.name.slice(0, 1).toUpperCase()}</span>
+              <div><strong>{seat.name}</strong><small>{seat.id === room.hostSeatId ? 'Host' : seat.isBot ? 'Bot' : 'Player'}{seat.id === room.yourSeatId ? ' · You' : ''}</small></div>
+              {host && seat.isBot && <button className="text-button remove-bot" disabled={busy} onClick={() => void send({ type: 'remove-bot', seatId: seat.id })}>Remove</button>}
+            </div>
+          ))}</div>
+          <div className="lobby-actions">
+            <button className="outline-button" disabled={busy} onClick={() => void leave()}>Leave room</button>
+            {!choosingToken && <button className="outline-button" disabled={busy} onClick={() => setEditingToken(true)}>Change token</button>}
+            {host && room.settings.allowBots && room.seats.length < room.settings.maxPlayers && <button className="outline-button" disabled={busy} onClick={() => void send({ type: 'add-bot', name: `Bot ${room.seats.filter((seat) => seat.isBot).length + 1}` })}><Plus size={16} /> Add bot</button>}
+          </div>
+        </section>
+        <LobbySettings settings={room.settings} map={room.map} savedMap={savedMap} host={host} busy={busy} playerCount={room.seats.length}
+          onChange={(settings, map) => void send({ type: 'update-lobby', version: room.version, settings, map })} onEditMap={() => onEditMap(room)} />
+      </div>
+    </div>}
     {game && <div className="game-layout"><div className="room-left">{sharePanel}<RoomChat room={room} send={sendMessage} controls={roomControls} /></div><div className="board-column"><div className="game-board" style={{ background: room.map.theme.board, "--board-text": boardTextColor(room.map.theme.board) } as React.CSSProperties}>{room.map.spaces.map((item, index) => {
       const set = item.type === 'property' ? room.map.sets.find((group) => group.id === item.setId) : undefined;
       const occupants = game.players.filter((player) => !player.bankrupt && (visualPositions[player.id] ?? player.position) === index);
       const ownerId = game.holdings[item.id]?.owner; const ownerIndex = game.players.findIndex((player) => player.id === ownerId);
       const owner = ownerIndex >= 0 ? game.players[ownerIndex] : null; const buildings = game.holdings[item.id]?.buildings ?? 0;
-      const style = { ...position(index), '--tile-accent': item.tileColor ?? set?.color ?? '#686185', '--owner-color': owner ? playerColors[ownerIndex % playerColors.length] : undefined } as React.CSSProperties;
+      const style = { ...position(index), '--tile-accent': item.tileColor ?? set?.color ?? '#686185', '--owner-color': owner ? playerColor(owner.id) : undefined } as React.CSSProperties;
       return <button key={item.id} data-tile-index={index} className={`game-tile tile-${item.type} ${item.tileColor ? "custom-tile-color" : ""} ${index % 10 === 0 ? 'corner' : index < 10 ? 'edge-top' : index < 20 ? 'edge-right' : index < 30 ? 'edge-bottom' : 'edge-left'} ${selected === index ? 'selected' : ''} ${owner ? 'is-owned' : ''} ${game.holdings[item.id]?.mortgaged ? 'is-mortgaged' : ''}`} style={style} onClick={() => setSelected(index)} aria-label={`${item.name}${owner ? `, owned by ${owner.name}` : ''}${buildings ? `, ${buildingLabel(buildings)}` : ''}${occupants.length ? `, players: ${occupants.map((player) => player.name).join(', ')}` : ''}`}><FlagBackdrop code={item.flag} /><span className="tile-color" style={{ background: set?.color ?? 'transparent' }} /><span className="tile-icon"><TileIcon space={item} /></span><span className="tile-name">{item.name}</span><FlagBadge code={item.flag} />{'price' in item && (owner ? <span className="tile-owner-band" aria-hidden="true">
         {buildings > 0 && <span className={`tile-improvements${buildings === 5 ? ' hotel' : ''}`}>
           {buildings === 5 ? <Hotel strokeWidth={2.5} /> : <><House strokeWidth={2.5} /><b>×{buildings}</b></>}
@@ -440,12 +501,12 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       const index = visualPositions[player.id] ?? player.position;
       const occupants = game.players.filter((p) => !p.bankrupt && (visualPositions[p.id] ?? p.position) === index);
       const offset = occupants.findIndex((p) => p.id === player.id) - (occupants.length - 1) / 2;
-      return <MovingToken key={player.id} index={index} offset={offset} color={playerColors[game.players.findIndex((p) => p.id === player.id) % playerColors.length]} name={player.name} animate={!teleporting.current[player.id]} motion={activeMotion?.id === player.id ? activeMotion : null} />;
+      return <MovingToken key={player.id} index={index} offset={offset} color={playerColor(player.id)} name={player.name} animate={!teleporting.current[player.id]} motion={activeMotion?.id === player.id ? activeMotion : null} />;
     })}
       <div className="game-center">
         <div className="roll-display">
           <div className="center-dice" aria-hidden="true">
-            <Die value={displayDice[0]} rolling={diceRolling} />
+            <Die value={displayDice[0]} rolling={diceRolling} direction={-1} />
             <Die value={displayDice[1]} rolling={diceRolling} />
           </div>
           <div className="roll-caption" role="status" aria-atomic="true">
@@ -486,7 +547,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
               </div>
             </>
           ) : !myTurn ? (
-            <p className="turn-status" role="status"><span className="turn-marker" style={{ background: playerColors[game.current % playerColors.length] }} />{current?.name}{hasExtraRoll && game.phase === 'roll' ? ' has an extra roll' : ' is playing…'}</p>
+            <p className="turn-status" role="status"><span className="turn-marker" style={{ background: playerColor(current?.id) }} />{current?.name}{hasExtraRoll && game.phase === 'roll' ? ' has an extra roll' : ' is playing…'}</p>
           ) : game.phase === 'roll' ? (
             <>
               <button className="primary" disabled={busy} onClick={() => void act({ type: 'roll' })}>{hasExtraRoll ? 'Roll again' : 'Roll dice'}</button>
@@ -518,10 +579,11 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
           {visibleLog.slice(-4).reverse().map((entry, index) => <div key={`${index}-${entry}`}>{entry}</div>)}
         </div>
       </div>
-    </div>{cardReveal && <div key={cardReveal.id} className={`card-reveal ${cardReveal.deckId === 'community' ? 'treasure' : 'surprise'}`}>
-      <div role="status"><span>{cardReveal.deck} · {cardReveal.player}</span><strong>{cardReveal.text}</strong></div>
+    </div>{cardReveal && <div key={cardReveal.id} className={`card-reveal ${deckStyle(cardReveal.deckId)}`}>
+      <CardEmblem deckId={cardReveal.deckId} />
+      <div className="card-copy" role="status"><span>{cardReveal.deck} · {cardReveal.player}</span><strong>{cardReveal.text}</strong></div>
       <button type="button" aria-label="Dismiss card" onClick={() => setCardReveal(null)}><X size={15} /></button>
-    </div>}</div><aside className="game-sidebar"><section className="panel"><div className="section-number">AT THE TABLE</div><div className="player-list">{game.players.map((player, index) => <div className={`player-row ${player.id === current?.id ? 'current' : ''}`} key={player.id}><span className={`player-token token-${index % 8}`}>{player.name.slice(0, 1).toUpperCase()}</span><div><strong>{player.name}{player.id === room.yourSeatId ? ' · You' : ''}</strong><small>{player.bankrupt ? 'Bankrupt' : player.inJail ? 'In jail' : player.id === current?.id ? 'Playing now' : 'Waiting'}</small></div><b>{dollars(game === room.state ? visibleCash[player.id] ?? player.cash : player.cash)}</b>{cashChanges[player.id] && <span key={`${player.id}-${cashChanges[player.id].version}`} className={`cash-impact ${cashChanges[player.id].amount < 0 ? "loss" : "gain"}`} aria-hidden="true"><span>{cashChanges[player.id].amount < 0 ? "−" : "+"}{dollars(Math.abs(cashChanges[player.id].amount))}</span></span>}</div>)}</div></section>{!me?.bankrupt && <section className="panel trade-panel"><div className="sidebar-heading"><h2>Trades</h2><button className="primary" disabled={Boolean(game.trade) || game.phase === 'finished'} onClick={() => { setError(''); setTradeTarget(''); setShowTrade(true); }}>Create</button></div>{game.trade ? <div className="trade-pending"><p>{game.trade.from === room.yourSeatId ? `Waiting for ${game.players.find((player) => player.id === game.trade?.to)?.name}…` : game.trade.to === room.yourSeatId ? `Offer from ${game.players.find((player) => player.id === game.trade?.from)?.name}` : `${game.players.find((player) => player.id === game.trade?.from)?.name} → ${game.players.find((player) => player.id === game.trade?.to)?.name}`}</p>{game.trade.from === room.yourSeatId && Boolean(game.trade.reviewingUntil && game.trade.reviewingUntil > Date.now()) && <p className="trade-reviewing">Looking at your offer…</p>}{game.trade.from === room.yourSeatId && <><TradeSummary room={room} /><button className="outline-button" disabled={busy} onClick={() => void act({ type: 'respond-trade', accept: false })}>Cancel</button></>}{game.trade.to === room.yourSeatId && <button className="primary" disabled={busy} onClick={() => { setShowReview(true); if (game.trade?.id) void act({ type: 'review-trade', tradeId: game.trade.id, active: true }); }}>Review trade</button>}</div> : lastTradeResult && <p className="trade-result" role="status">{lastTradeResult}</p>}</section>}<section className="panel owned-panel"><h2>My properties ({room.map.spaces.filter((item) => game.holdings[item.id]?.owner === room.yourSeatId).length})</h2><div className="owned-list">{room.map.spaces.map((item, index) => game.holdings[item.id]?.owner === room.yourSeatId ? <button key={item.id} onClick={() => setSelected(index)}><FlagBadge code={item.flag} /><span>{item.name}</span>{game.holdings[item.id]?.mortgaged && <small>Mortgaged</small>}</button> : null)}</div></section><section className="panel property-card" style={{ "--deed-color": space.type === "property" ? room.map.sets.find((set) => set.id === space.setId)?.color : "#66738a" } as React.CSSProperties}><FlagBackdrop code={space.flag} /><div className="section-number">PROPERTY DETAILS</div><h2><FlagBadge code={space.flag} />{space.name}</h2>{'price' in space && <p>{dollars(space.price)} · {holding?.owner ? `Owned by ${game.players.find((player) => player.id === holding.owner)?.name ?? 'a player'}` : 'Unowned'}{holding?.mortgaged ? ' · Mortgaged' : ''}{holding?.buildings ? ` · ${buildingLabel(holding.buildings)}` : ''}</p>}<SpaceDetails space={space} map={room.map} />{holding?.owner === room.yourSeatId && (['roll', 'buy', 'end'].includes(game.phase) || debtor) && <div className="inline-actions">{space.type === 'property' && <><button className="outline-button" disabled={busy || Boolean(buildError)} title={buildError ?? 'Build on this property'} onClick={() => void act({ type: 'building', spaceId: space.id, delta: 1 })}>Build</button><button className="outline-button" disabled={busy || Boolean(sellError)} title={sellError ?? 'Sell a building'} onClick={() => void act({ type: 'building', spaceId: space.id, delta: -1 })}>Sell building</button><button className="outline-button" disabled={busy || !canSellSet} title={canSellSet ? 'Sell all buildings in this set' : 'There are no buildings to sell in this set.'} onClick={() => void act({ type: 'sell-set', setId: space.setId })}>Sell set buildings</button></>}{buildError && space.type === 'property' && <small className="management-hint">{buildError}</small>}{room.settings.mortgage && <button className="outline-button" disabled={busy || Boolean(mortgageProblem)} title={mortgageProblem ?? (holding!.mortgaged ? 'Unmortgage this property' : 'Mortgage this property')} onClick={() => void act({ type: 'mortgage', spaceId: space.id, mortgage: !holding!.mortgaged })}>{holding!.mortgaged ? 'Unmortgage' : 'Mortgage'}</button>}</div>}</section><section className="panel game-log"><div className="section-number">RECENT MOVES</div>{game.log.slice(-8).reverse().map((entry, index) => <p key={`${index}-${entry}`}>{entry}</p>)}</section></aside></div>}
+    </div>}</div><aside className="game-sidebar"><section className="panel"><div className="section-number">AT THE TABLE</div><div className="player-list">{game.players.map((player) => <div className={`player-row ${player.id === current?.id ? 'current' : ''}`} key={player.id}><span className="player-token" style={{ background: playerColor(player.id) }}>{player.name.slice(0, 1).toUpperCase()}</span><div><strong>{player.name}{player.id === room.yourSeatId ? ' · You' : ''}</strong><small>{player.bankrupt ? 'Bankrupt' : player.inJail ? 'In jail' : player.id === current?.id ? 'Playing now' : 'Waiting'}</small></div><b>{dollars(game === room.state ? visibleCash[player.id] ?? player.cash : player.cash)}</b>{cashChanges[player.id] && <span key={`${player.id}-${cashChanges[player.id].version}`} className={`cash-impact ${cashChanges[player.id].amount < 0 ? "loss" : "gain"}`} aria-hidden="true"><span>{cashChanges[player.id].amount < 0 ? "−" : "+"}{dollars(Math.abs(cashChanges[player.id].amount))}</span></span>}</div>)}</div></section>{!me?.bankrupt && <section className="panel trade-panel"><div className="sidebar-heading"><h2>Trades</h2><button className="primary" disabled={Boolean(game.trade) || game.phase === 'finished'} onClick={() => { setError(''); setTradeTarget(''); setShowTrade(true); }}>Create</button></div>{game.trade ? <div className="trade-pending"><p>{game.trade.from === room.yourSeatId ? `Waiting for ${game.players.find((player) => player.id === game.trade?.to)?.name}…` : game.trade.to === room.yourSeatId ? `Offer from ${game.players.find((player) => player.id === game.trade?.from)?.name}` : `${game.players.find((player) => player.id === game.trade?.from)?.name} → ${game.players.find((player) => player.id === game.trade?.to)?.name}`}</p>{game.trade.from === room.yourSeatId && Boolean(game.trade.reviewingUntil && game.trade.reviewingUntil > Date.now()) && <p className="trade-reviewing">Looking at your offer…</p>}{game.trade.from === room.yourSeatId && <><TradeSummary room={room} /><button className="outline-button" disabled={busy} onClick={() => void act({ type: 'respond-trade', accept: false })}>Cancel</button></>}{game.trade.to === room.yourSeatId && <button className="primary" disabled={busy} onClick={() => { setShowReview(true); if (game.trade?.id) void act({ type: 'review-trade', tradeId: game.trade.id, active: true }); }}>Review trade</button>}</div> : lastTradeResult && <p className="trade-result" role="status">{lastTradeResult}</p>}</section>}<section className="panel owned-panel"><h2>My properties ({room.map.spaces.filter((item) => game.holdings[item.id]?.owner === room.yourSeatId).length})</h2><div className="owned-list">{room.map.spaces.map((item, index) => game.holdings[item.id]?.owner === room.yourSeatId ? <button key={item.id} onClick={() => setSelected(index)}><FlagBadge code={item.flag} /><span>{item.name}</span>{game.holdings[item.id]?.mortgaged && <small>Mortgaged</small>}</button> : null)}</div></section><section className="panel property-card" style={{ "--deed-color": space.type === "property" ? room.map.sets.find((set) => set.id === space.setId)?.color : "#66738a" } as React.CSSProperties}><FlagBackdrop code={space.flag} /><div className="section-number">PROPERTY DETAILS</div><h2><FlagBadge code={space.flag} />{space.name}</h2>{'price' in space && <p>{dollars(space.price)} · {holding?.owner ? `Owned by ${game.players.find((player) => player.id === holding.owner)?.name ?? 'a player'}` : 'Unowned'}{holding?.mortgaged ? ' · Mortgaged' : ''}{holding?.buildings ? ` · ${buildingLabel(holding.buildings)}` : ''}</p>}<SpaceDetails space={space} map={room.map} />{holding?.owner === room.yourSeatId && (['roll', 'buy', 'end'].includes(game.phase) || debtor) && <div className="inline-actions">{space.type === 'property' && <><button className="outline-button" disabled={busy || Boolean(buildError)} title={buildError ?? 'Build on this property'} onClick={() => void act({ type: 'building', spaceId: space.id, delta: 1 })}>Build</button><button className="outline-button" disabled={busy || Boolean(sellError)} title={sellError ?? 'Sell a building'} onClick={() => void act({ type: 'building', spaceId: space.id, delta: -1 })}>Sell building</button><button className="outline-button" disabled={busy || !canSellSet} title={canSellSet ? 'Sell all buildings in this set' : 'There are no buildings to sell in this set.'} onClick={() => void act({ type: 'sell-set', setId: space.setId })}>Sell set buildings</button></>}{buildError && space.type === 'property' && <small className="management-hint">{buildError}</small>}{room.settings.mortgage && <button className="outline-button" disabled={busy || Boolean(mortgageProblem)} title={mortgageProblem ?? (holding!.mortgaged ? 'Unmortgage this property' : 'Mortgage this property')} onClick={() => void act({ type: 'mortgage', spaceId: space.id, mortgage: !holding!.mortgaged })}>{holding!.mortgaged ? 'Unmortgage' : 'Mortgage'}</button>}</div>}</section><section className="panel game-log"><div className="section-number">RECENT MOVES</div>{game.log.slice(-8).reverse().map((entry, index) => <p key={`${index}-${entry}`}>{entry}</p>)}</section></aside></div>}
     {showReview && game?.trade && game.trade.to === room.yourSeatId && <TradeReviewDialog room={room} busy={busy} allowed={tradeAcceptanceAllowed(game)} onClose={() => { setShowReview(false); if (game.trade?.id) void act({ type: 'review-trade', tradeId: game.trade.id, active: false }); }} onRespond={async (accept) => { if (await act({ type: 'respond-trade', accept })) setShowReview(false); }} />}
     {showTrade && game && me && <TradeDialog room={room} me={me} target={tradeTarget} setTarget={(id) => { setTradeTarget(id); setReceiveProperties([]); setReceiveCards([]); }} giveCash={giveCash} setGiveCash={setGiveCash} receiveCash={receiveCash} setReceiveCash={setReceiveCash} giveProperties={giveProperties} setGiveProperties={setGiveProperties} receiveProperties={receiveProperties} setReceiveProperties={setReceiveProperties} giveCards={giveCards} setGiveCards={setGiveCards} receiveCards={receiveCards} setReceiveCards={setReceiveCards} busy={busy} canSend={canSendTrade} error={error} onClose={() => setShowTrade(false)} onSend={async () => { if (await act({ type: 'propose-trade', offer: { to: tradeTarget, giveCash, receiveCash, giveProperties, receiveProperties, giveCards, receiveCards } })) { setShowTrade(false); setGiveCash(0); setReceiveCash(0); setGiveProperties([]); setReceiveProperties([]); setGiveCards([]); setReceiveCards([]); } }} />}
   </main>;
@@ -552,7 +614,7 @@ function MovingToken({ index, offset, color, name, animate, motion }: { index: n
       if (frames.length) node.animate(frames, { duration: motion?.duration ?? 250, easing: 'linear' });
     }
   }, [index, offset, animate]);
-  return <span ref={element} className="board-token" style={{ ...position(index), marginLeft: `${offset * 14}px`, '--token-color': color } as React.CSSProperties} title={name} aria-label={name}><span className="mini-token" /></span>;
+  return <span ref={element} className="board-token" style={{ ...position(index), marginLeft: `${offset * 14}px`, '--token-color': color } as React.CSSProperties} title={name} aria-label={name}><span className="mini-token" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span></span>;
 }
 
 type TradeCard = { deckId: string; cardId: string };
@@ -569,13 +631,14 @@ type TradeDialogProps = {
 };
 
 function TradeDialog(props: TradeDialogProps) {
+  const colors = tokenColors(props.room.seats);
   const dialog = useRef<HTMLDialogElement>(null);
   const target = props.room.state?.players.find((player) => player.id === props.target);
   useEffect(() => { dialog.current?.showModal(); }, []);
   const cash = (label: string, amount: number, max: number, set: (value: number) => void) => <div className="trade-cash"><label>{label}<input type="range" min="0" max={max} value={Math.min(amount, max)} onChange={(event) => set(Number(event.target.value))} /></label><div className="trade-cash-value"><span>$</span><input aria-label={`${label} amount`} type="number" min="0" max={max} value={amount} onChange={(event) => set(Math.max(0, Math.min(max, Number(event.target.value))))} /></div><small>Available {dollars(max)}</small></div>;
   return <dialog ref={dialog} className={`trade-dialog ${target ? '' : 'is-picking'}`} aria-labelledby="trade-title" onClose={props.onClose}>
     <header><h2 id="trade-title">Create a trade</h2><button className="trade-close" aria-label="Close trade" onClick={() => dialog.current?.close()}><X size={19} /></button></header>
-    {!target ? <div className="trade-picker"><p>Select a player to trade with:</p>{props.room.state?.players.filter((player) => player.id !== props.me.id && !player.bankrupt).map((player) => <button key={player.id} className="trade-player" onClick={() => props.setTarget(player.id)}><span className={`player-token token-${props.room.state!.players.findIndex((p) => p.id === player.id) % 8}`}>{player.name.slice(0, 1).toUpperCase()}</span>{player.name}</button>)}</div> : <div className="trade-form trade-dialog-form">
+    {!target ? <div className="trade-picker"><p>Select a player to trade with:</p>{props.room.state?.players.filter((player) => player.id !== props.me.id && !player.bankrupt).map((player) => <button key={player.id} className="trade-player" onClick={() => props.setTarget(player.id)}><span className="player-token" style={{ background: colors.get(player.id) }}>{player.name.slice(0, 1).toUpperCase()}</span>{player.name}</button>)}</div> : <div className="trade-form trade-dialog-form">
       <div className="trade-columns"><section><h3>{props.me.name} <small>· You</small></h3>{cash('You offer', props.giveCash, props.me.cash, props.setGiveCash)}<PropertyChecks title="Your properties" ids={props.giveProperties} setIds={props.setGiveProperties} owner={props.me.id} room={props.room} /><CardChecks title="Your jail cards" cards={props.giveCards} setCards={props.setGiveCards} owner={props.me.id} room={props.room} /></section><section><h3>{target.name}</h3>{cash('You request', props.receiveCash, target.cash, props.setReceiveCash)}<PropertyChecks title={`${target.name}'s properties`} ids={props.receiveProperties} setIds={props.setReceiveProperties} owner={target.id} room={props.room} /><CardChecks title={`${target.name}'s jail cards`} cards={props.receiveCards} setCards={props.setReceiveCards} owner={target.id} room={props.room} /></section></div>
       {!props.canSend && <p className="trade-wait">{props.room.state?.trade ? 'An offer is already pending.' : 'You can send this offer after the current action.'}</p>}
       {props.error && <p className="trade-error" role="alert">{props.error}</p>}
@@ -590,12 +653,6 @@ function SpaceDetails({ space, map }: { space: Space; map: BoardMap }) {
   if (space.type === 'utility') { const [one, two] = space.multipliers ?? [4, 10]; return <p>Rent is {one}× the dice total for one utility, or {two}× for two or more.</p>; }
   if (space.type === 'tax') return <p>Pay {dollars(space.amount)} to the bank.</p>;
   return null;
-}
-
-export function Die({ value, rolling = false }: { value: number; rolling?: boolean }) {
-  const spots: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-  const sides = [value, 7 - value, value === 1 || value === 6 ? 3 : 1, value === 1 || value === 6 ? 4 : 6, value === 2 || value === 5 ? 3 : 2, value === 2 || value === 5 ? 4 : 5];
-  return <span className="die-scene" aria-label={rolling ? 'Rolling die' : `Die showing ${value}`}><span className={`die-cube ${rolling ? 'rolling' : ''}`} aria-hidden="true">{sides.map((side, face) => <span className={`die-face die-face-${face}`} key={face}>{Array.from({ length: 9 }, (_, index) => <span key={index} className={spots[side].includes(index) ? 'pip' : ''} />)}</span>)}</span></span>;
 }
 
 function TradeReviewDialog({ room, busy, allowed, onClose, onRespond }: { room: RoomView; busy: boolean; allowed: boolean; onClose: () => void; onRespond: (accept: boolean) => void }) {

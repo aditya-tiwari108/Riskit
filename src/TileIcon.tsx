@@ -1,5 +1,6 @@
-import { FlagTriangleRight, Gift, Landmark, Palmtree, Plane, Zap, LockKeyhole, Siren, Droplets } from 'lucide-react';
+import { FlagTriangleRight, Landmark, Palmtree, Plane, Zap, LockKeyhole, Siren, Droplets } from 'lucide-react';
 import type { Space } from './game/types';
+import { CardEmblem } from './CardEmblem';
 
 /** Distinct, readable symbols for special spaces, independent of map names. */
 export function TileIcon({ space }: { space: Space }) {
@@ -12,7 +13,7 @@ export function TileIcon({ space }: { space: Space }) {
     case 'station': return <Plane {...props} />;
     case 'utility': return /water/i.test(space.id + space.name) ? <Droplets {...props} /> : <Zap {...props} />;
     case 'tax': return <Landmark {...props} />;
-    case 'card': return space.deckId === 'chance' ? <span className="surprise-symbol" aria-hidden="true">?</span> : <Gift {...props} className="treasure-symbol" />;
+    case 'card': return <CardEmblem deckId={space.deckId} />;
     case 'property': return null;
   }
 }
