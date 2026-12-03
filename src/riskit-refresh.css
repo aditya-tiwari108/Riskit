@@ -88,6 +88,24 @@ body{background:var(--page);color:var(--ink)}
 .edge-top .tile-owner-band{top:0;left:0;right:0;height:34%}.edge-bottom .tile-owner-band{bottom:0;left:0;right:0;height:34%}
 .edge-left .tile-owner-band{left:0;top:0;bottom:0;width:34%}.edge-right .tile-owner-band{right:0;top:0;bottom:0;width:34%}
 .is-mortgaged .tile-owner-band{background:repeating-linear-gradient(135deg,var(--owner-color) 0 6px,#252238 6px 10px)}
+.game-tile .tile-owner-band { display: grid; place-items: center; }
+.tile-improvements {
+  display: inline-flex;
+  align-items: center;
+  gap: .24em;
+  padding: .26em .42em;
+  border-radius: 4px;
+  background: #131824;
+  color: #c6ffde;
+  line-height: 1;
+  font-size: clamp(8px, 1.46cqw, 16px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tile-improvements svg { width: 1.12em; height: 1.12em; }
+.tile-improvements.hotel { color: #ffe4a9; }
+.edge-left .tile-improvements { transform: rotate(90deg); }
+.edge-right .tile-improvements { transform: rotate(-90deg); }
 .game-tile .tile-name,.tile .tile-name{z-index:3;text-align:center;text-wrap:balance}
 .tile-property.edge-top .tile-name{position:absolute;left:2px;right:2px;bottom:17%;margin:0}
 .tile-property.edge-bottom .tile-name{position:absolute;left:2px;right:2px;top:17%;margin:0}
@@ -122,18 +140,32 @@ body{background:var(--page);color:var(--ink)}
 /* Keep the dice and controls anchored when a new result enters the move log. */
 .game-center {
   display: grid;
-  grid-template-rows: minmax(48px, 12cqw) minmax(66px, auto) clamp(44px, 11cqw, 112px);
+  grid-template-rows: minmax(66px, 15cqw) minmax(66px, auto) clamp(44px, 11cqw, 112px);
   justify-content: stretch;
   gap: clamp(4px, 1.1cqw, 12px);
   width: min(82%, 54cqw);
   min-width: 0;
   padding-block: 6px;
 }
+.roll-display { display: grid; justify-items: center; align-items: center; grid-template-rows: minmax(0, 1fr) 1.5em; }
+.roll-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65em;
+  font-size: clamp(10px, 1.65cqw, 17px);
+  color: var(--board-text);
+  white-space: nowrap;
+}
+.roll-caption strong { font-variant-numeric: tabular-nums; font-size: 1.17em; }
+.roll-player { max-width: min(13cqw, 11ch); overflow: hidden; text-overflow: ellipsis; }
+.roll-caption > span:not(.sr-only, .roll-player) { padding: .18em .45em; border-radius: 4px; background: color-mix(in srgb, var(--board-text) 12%, transparent); }
 .game-center .center-dice { margin: 0 auto; align-items: center; gap: clamp(12px, 3cqw, 30px); }
 .game-center .die-scene { --die-size: clamp(32px, 8.6cqw, 89px); }
-.game-center .die-cube { transition-duration: .15s; }
-.game-center .die-cube.rolling { animation-duration: .43s; }
-.game-center .die-scene:nth-child(2) .die-cube.rolling { animation-duration: .49s; }
+.game-center .die-cube { transform: rotateX(-12deg) rotateY(-13deg); transition-duration: .15s; }
+.game-center .die-scene:nth-child(2) .die-cube { transform: rotateX(-12deg) rotateY(13deg); }
+.game-center .die-cube.rolling { animation-duration: .6s; }
+.game-center .die-scene:nth-child(2) .die-cube.rolling { animation-duration: .68s; }
 .game-center .turn-actions {
   display: grid;
   align-content: center;

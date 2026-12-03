@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardPath, newLogEntries, rollPath, slideKeyframes } from './visual-motion';
+import { cardPath, newLogEntries, readRoll, rollPath, slideKeyframes } from './visual-motion';
 
 it('slides around a board corner without crossing the center', () => {
   const path = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 10 }];
@@ -9,6 +9,11 @@ it('slides around a board corner without crossing the center', () => {
 });
 
 describe('visual movement', () => {
+  it('reads the two server dice and identifies utility rolls', () => {
+    expect(readRoll('Bot 1 rolled 5 and 5.')).toEqual({ player: 'Bot 1', dice: [5, 5], utility: false });
+    expect(readRoll('Bot 2 rolled 2 and 4 for the utility.')).toEqual({ player: 'Bot 2', dice: [2, 4], utility: true });
+    expect(readRoll('Casey rolled 3 and 8.')).toBeNull();
+  });
   it('follows the dice across start and stops at the authoritative position', () => {
     expect(rollPath(38, 3, [2, 3], 40)).toEqual([39, 0, 1, 2, 3]);
     expect(rollPath(1, 10, [2, 3], 40)).toEqual([]);

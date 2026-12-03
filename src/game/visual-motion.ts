@@ -32,3 +32,13 @@ export function slideKeyframes(points: Array<{ x: number; y: number }>): Keyfram
   const destination = points[points.length - 1];
   return points.map((point, i) => ({ transform: `translate(${point.x - destination.x}px, ${point.y - destination.y}px)`, offset: distances[i] / total }));
 }
+export function readRoll(entry: string) {
+  const match = /^(.+) rolled ([1-6]) and ([1-6])( for the utility)?\.$/.exec(entry);
+  if (!match) return null;
+  const dice: [number, number] = [Number(match[2]), Number(match[3])];
+  return { player: match[1], dice, utility: Boolean(match[4]) };
+}
+
+export function slideDuration(steps: number) {
+  return Math.min(1280, Math.max(440, steps * 108));
+}

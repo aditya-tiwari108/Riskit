@@ -121,9 +121,12 @@ it('publishes bot actions separately until a human can take their turn', async (
   await addBot(store, 'host', created.room.id, 'Bot', crypto.randomUUID());
   await startRoom(store, 'host', created.room.id, crypto.randomUUID());
   if (!store.room?.state) throw new Error('Game did not start');
-  store.room.state.current = 1;
-  store.room.state.phase = 'roll';
-  let version = store.room.version;
+  store.room.state.phase = 'end';
+  const handedOff = await actInRoom(store, 'host', created.room.id, store.room.version, crypto.randomUUID(), { type: 'end' });
+  expect(handedOff.state?.current).toBe(1);
+  expect(handedOff.state?.phase).toBe('roll');
+  expect(handedOff.state?.dice).toBeNull();
+  let version = handedOff.version;
   const first = await continueBots(store, 'host', created.room.id, version, crypto.randomUUID());
   expect(first.state?.log.some((entry) => entry.startsWith('Bot rolled '))).toBe(true);
   expect(first.state?.players[1].position).not.toBe(0);

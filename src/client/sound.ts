@@ -15,6 +15,8 @@ const melodies = {
   tradeDecline: [[392, 0, .09, .09], [349, .085, .15, .08]],
   bid: [[523, 0, .09, .08], [523, .06, .11, .07]],
   build: [[349, 0, .095, .13], [523, .07, .12, .09]],
+  hotel: [[349, 0, .1, .12], [523, .075, .11, .1], [698, .15, .17, .1]],
+  sellBuilding: [[523, 0, .1, .1], [392, .068, .12, .09]],
   turn: [[659, 0, .12, .09], [784, .1, .18, .1]],
   start: [[392, 0, .14, .11], [523, .1, .14, .1], [659, .2, .19, .12]],
   finish: [[523, 0, .2, .12], [659, .11, .2, .1], [784, .22, .24, .1], [1047, .32, .25, .08]],
@@ -22,7 +24,7 @@ const melodies = {
   chatOut: [[659, 0, .08, .055], [784, .045, .08, .05]],
 } satisfies Record<string, Tone[]>;
 
-export type Sound = keyof typeof melodies | 'dice' | 'move' | 'land';
+export type Sound = keyof typeof melodies | 'dice' | 'diceSettle' | 'move' | 'land';
 let audio: AudioContext | undefined;
 let output: GainNode | undefined;
 let noise: AudioBuffer | undefined;
@@ -89,6 +91,9 @@ export function playSound(kind: Sound, delay = 0) {
     const now = context.currentTime + delay;
     if (kind === 'dice') {
       [0, .075, .17, .29].forEach((offset, index) => playTap(context, destination, now + offset, 1050 - index * 160, .28, .06));
+    } else if (kind === 'diceSettle') {
+      playTap(context, destination, now, 420, .27, .075);
+      playTap(context, destination, now + .035, 615, .18, .065);
     } else if (kind === 'move' || kind === 'land') {
       playTap(context, destination, now, kind === 'move' ? 750 : 490, kind === 'move' ? .13 : .22, .07);
     } else {

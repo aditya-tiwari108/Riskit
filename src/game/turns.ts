@@ -443,6 +443,8 @@ export function changeBuilding(state: GameState, actor: string, spaceId: string,
   const cost = next.map.sets.find((set) => set.id === space.setId)!.houseCost;
   next.holdings[spaceId].buildings += delta;
   next.players.find((item) => item.id === actor)!.cash += delta === 1 ? -cost : Math.floor(cost / 2);
+  const hotel = delta === 1 ? next.holdings[spaceId].buildings === 5 : state.holdings[spaceId].buildings === 5;
+  next.log.push(`${player.name} ${delta === 1 ? 'built' : 'sold'} a ${hotel ? 'hotel' : 'house'} on ${space.name}.`);
   return next;
 }
 
@@ -455,7 +457,9 @@ export function sellSetBuildings(state: GameState, actor: string, setId: string)
   const next = cloneState(state);
   let refund = 0;
   for (const space of spaces) { const holding = next.holdings[space.id]; refund += holding.buildings * Math.floor(set.houseCost / 2); holding.buildings = 0; }
-  next.players.find((player) => player.id === actor)!.cash += refund;
+  const player = next.players.find((item) => item.id === actor)!;
+  player.cash += refund;
+  next.log.push(`${player.name} sold all buildings in ${set.name}.`);
   return next;
 }
 

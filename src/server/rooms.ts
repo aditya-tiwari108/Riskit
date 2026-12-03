@@ -150,7 +150,8 @@ export async function startRoom(store: RoomStore, userId: string, id: string, re
   requestIdSchema.parse(requestId);
   const { room } = requireMember(await store.load(id), userId);
   if (room.hostId !== userId || room.status !== 'lobby') throw new Error('Only the host can start a waiting room.');
-  const state = advanceBots(newGame(room.map, room.settings, room.seats.map(({ id: seatId, name, isBot }) => ({ id: seatId, name, isBot }))));
+  const players = room.seats.map(({ id, name, isBot }) => ({ id, name, isBot }));
+  const state = newGame(room.map, room.settings, players);
   const next = { ...room, status: 'playing' as const, state, version: room.version + 1 };
   const result = await store.compareAndSwap(id, room.version, next, requestId);
   if (result !== 'saved') throw new Error(result === 'duplicate' ? 'This request was already applied; refresh the room.' : 'The room changed; refresh and try again.');
@@ -162,7 +163,7 @@ export async function actInRoom(store: RoomStore, userId: string, id: string, ex
   const { room, seat } = requireMember(await store.load(id), userId);
   if (room.status !== 'playing' || !room.state) throw new Error('The game has not started.');
   if (room.version !== expectedVersion) throw new Error('The room changed; refresh and try again.');
-  const state = advanceBots(applyCommand(room.state, seat.id, command));
+  const state = applyCommand(room.state, seat.id, command);
   const next = { ...room, state, version: room.version + 1 };
   const result = await store.compareAndSwap(id, room.version, next, requestId);
   if (result !== 'saved') throw new Error(result === 'duplicate' ? 'This request was already applied; refresh the room.' : 'The room changed; refresh and try again.');
