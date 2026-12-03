@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Uttar Pradesh",
-  "description": "Cities across Braj, Awadh, Bundelkhand, Purvanchal and the western plains.",
+  "description": "Explore Uttar Pradesh through sets of neighboring districts. Each district in a set borders the next one.",
   "theme": {
     "board": "#221b1d",
     "accent": "#f2b777"
@@ -29,19 +29,19 @@
     },
     {
       "id": "orange",
-      "name": "Eastern UP",
+      "name": "Gorakhpur Division",
       "color": "#d69e54",
       "houseCost": 100
     },
     {
       "id": "red",
-      "name": "Varanasi Region",
+      "name": "Varanasi Division",
       "color": "#bb6464",
       "houseCost": 150
     },
     {
       "id": "yellow",
-      "name": "Doab",
+      "name": "Ganga Corridor",
       "color": "#cfba63",
       "houseCost": 150
     },
@@ -81,12 +81,6 @@
       "flag": "IN"
     },
     {
-      "id": "community-1",
-      "type": "card",
-      "name": "Treasure",
-      "deckId": "community"
-    },
-    {
       "id": "orchard",
       "type": "property",
       "name": "Jhansi",
@@ -103,6 +97,12 @@
       "flag": "IN"
     },
     {
+      "id": "community-1",
+      "type": "card",
+      "name": "Treasure",
+      "deckId": "community"
+    },
+    {
       "id": "income-tax",
       "type": "tax",
       "name": "Income tax",
@@ -116,28 +116,6 @@
     },
     {
       "id": "harbor",
-      "type": "property",
-      "name": "Vrindavan",
-      "setId": "sky",
-      "price": 100,
-      "rent": [
-        6,
-        30,
-        90,
-        270,
-        400,
-        550
-      ],
-      "flag": "IN"
-    },
-    {
-      "id": "chance-1",
-      "type": "card",
-      "name": "Surprise",
-      "deckId": "chance"
-    },
-    {
-      "id": "marina",
       "type": "property",
       "name": "Mathura",
       "setId": "sky",
@@ -153,9 +131,25 @@
       "flag": "IN"
     },
     {
-      "id": "lighthouse",
+      "id": "marina",
       "type": "property",
       "name": "Agra",
+      "setId": "sky",
+      "price": 100,
+      "rent": [
+        6,
+        30,
+        90,
+        270,
+        400,
+        550
+      ],
+      "flag": "IN"
+    },
+    {
+      "id": "lighthouse",
+      "type": "property",
+      "name": "Firozabad",
       "setId": "sky",
       "price": 120,
       "rent": [
@@ -167,6 +161,12 @@
         600
       ],
       "flag": "IN"
+    },
+    {
+      "id": "chance-1",
+      "type": "card",
+      "name": "Surprise",
+      "deckId": "chance"
     },
     {
       "id": "jail",
@@ -190,15 +190,9 @@
       "flag": "IN"
     },
     {
-      "id": "electric",
-      "type": "utility",
-      "name": "Power Substation",
-      "price": 150
-    },
-    {
       "id": "rose",
       "type": "property",
-      "name": "Shahjahanpur",
+      "name": "Bareilly",
       "setId": "rose",
       "price": 140,
       "rent": [
@@ -214,7 +208,7 @@
     {
       "id": "magnolia",
       "type": "property",
-      "name": "Bareilly",
+      "name": "Shahjahanpur",
       "setId": "rose",
       "price": 160,
       "rent": [
@@ -226,6 +220,12 @@
         900
       ],
       "flag": "IN"
+    },
+    {
+      "id": "electric",
+      "type": "utility",
+      "name": "Power Substation",
+      "price": 150
     },
     {
       "id": "north-station",
@@ -248,12 +248,6 @@
         950
       ],
       "flag": "IN"
-    },
-    {
-      "id": "community-2",
-      "type": "card",
-      "name": "Treasure",
-      "deckId": "community"
     },
     {
       "id": "spice",
@@ -288,34 +282,18 @@
       "flag": "IN"
     },
     {
+      "id": "community-2",
+      "type": "card",
+      "name": "Treasure",
+      "deckId": "community"
+    },
+    {
       "id": "parking",
       "type": "parking",
       "name": "Riverside Break"
     },
     {
       "id": "summit",
-      "type": "property",
-      "name": "Chandauli",
-      "setId": "red",
-      "price": 220,
-      "rent": [
-        18,
-        90,
-        250,
-        700,
-        875,
-        1050
-      ],
-      "flag": "IN"
-    },
-    {
-      "id": "chance-2",
-      "type": "card",
-      "name": "Surprise",
-      "deckId": "chance"
-    },
-    {
-      "id": "vista",
       "type": "property",
       "name": "Ghazipur",
       "setId": "red",
@@ -331,9 +309,25 @@
       "flag": "IN"
     },
     {
-      "id": "beacon",
+      "id": "vista",
       "type": "property",
       "name": "Varanasi",
+      "setId": "red",
+      "price": 220,
+      "rent": [
+        18,
+        90,
+        250,
+        700,
+        875,
+        1050
+      ],
+      "flag": "IN"
+    },
+    {
+      "id": "beacon",
+      "type": "property",
+      "name": "Chandauli",
       "setId": "red",
       "price": 240,
       "rent": [
@@ -347,6 +341,12 @@
       "flag": "IN"
     },
     {
+      "id": "chance-2",
+      "type": "card",
+      "name": "Surprise",
+      "deckId": "chance"
+    },
+    {
       "id": "east-station",
       "type": "station",
       "name": "Varanasi Junction",
@@ -355,7 +355,7 @@
     {
       "id": "golden",
       "type": "property",
-      "name": "Fatehpur",
+      "name": "Kanpur Nagar",
       "setId": "yellow",
       "price": 260,
       "rent": [
@@ -371,7 +371,7 @@
     {
       "id": "sunflower",
       "type": "property",
-      "name": "Kanpur",
+      "name": "Fatehpur",
       "setId": "yellow",
       "price": 260,
       "rent": [
@@ -385,15 +385,9 @@
       "flag": "IN"
     },
     {
-      "id": "water",
-      "type": "utility",
-      "name": "Canal Works",
-      "price": 150
-    },
-    {
       "id": "amber",
       "type": "property",
-      "name": "Prayagraj",
+      "name": "Kaushambi",
       "setId": "yellow",
       "price": 280,
       "rent": [
@@ -407,6 +401,12 @@
       "flag": "IN"
     },
     {
+      "id": "water",
+      "type": "utility",
+      "name": "Canal Works",
+      "price": 150
+    },
+    {
       "id": "go-jail",
       "type": "go-to-jail",
       "name": "Go to jail"
@@ -414,7 +414,7 @@
     {
       "id": "willow",
       "type": "property",
-      "name": "Hapur",
+      "name": "Gautam Buddha Nagar",
       "setId": "green",
       "price": 300,
       "rent": [
@@ -430,7 +430,7 @@
     {
       "id": "cedar",
       "type": "property",
-      "name": "Meerut",
+      "name": "Ghaziabad",
       "setId": "green",
       "price": 300,
       "rent": [
@@ -444,15 +444,9 @@
       "flag": "IN"
     },
     {
-      "id": "community-3",
-      "type": "card",
-      "name": "Treasure",
-      "deckId": "community"
-    },
-    {
       "id": "forest",
       "type": "property",
-      "name": "Noida",
+      "name": "Meerut",
       "setId": "green",
       "price": 320,
       "rent": [
@@ -466,21 +460,21 @@
       "flag": "IN"
     },
     {
+      "id": "community-3",
+      "type": "card",
+      "name": "Treasure",
+      "deckId": "community"
+    },
+    {
       "id": "south-station",
       "type": "station",
       "name": "Lucknow Charbagh",
       "price": 200
     },
     {
-      "id": "chance-3",
-      "type": "card",
-      "name": "Surprise",
-      "deckId": "chance"
-    },
-    {
       "id": "royal",
       "type": "property",
-      "name": "Ayodhya",
+      "name": "Lucknow",
       "setId": "blue",
       "price": 350,
       "rent": [
@@ -494,15 +488,9 @@
       "flag": "IN"
     },
     {
-      "id": "luxury-tax",
-      "type": "tax",
-      "name": "Luxury tax",
-      "amount": 100
-    },
-    {
       "id": "grand",
       "type": "property",
-      "name": "Lucknow",
+      "name": "Barabanki",
       "setId": "blue",
       "price": 400,
       "rent": [
@@ -514,6 +502,18 @@
         2000
       ],
       "flag": "IN"
+    },
+    {
+      "id": "chance-3",
+      "type": "card",
+      "name": "Surprise",
+      "deckId": "chance"
+    },
+    {
+      "id": "luxury-tax",
+      "type": "tax",
+      "name": "Luxury tax",
+      "amount": 100
     }
   ],
   "decks": [
@@ -571,7 +571,7 @@
         },
         {
           "id": "grand",
-          "text": "Travel to Lucknow.",
+          "text": "Travel to Barabanki.",
           "effect": {
             "type": "move-to",
             "spaceId": "grand",
@@ -580,7 +580,7 @@
         },
         {
           "id": "rose-trip",
-          "text": "Travel to Shahjahanpur.",
+          "text": "Travel to Bareilly.",
           "effect": {
             "type": "move-to",
             "spaceId": "rose",
@@ -589,7 +589,7 @@
         },
         {
           "id": "summit-trip",
-          "text": "Travel to Chandauli.",
+          "text": "Travel to Ghazipur.",
           "effect": {
             "type": "move-to",
             "spaceId": "summit",

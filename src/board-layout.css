@@ -1,6 +1,6 @@
 :is(.board,.game-board) {
   --tile-slot:calc((75cqw - 2px * (var(--board-interior) + 1)) / var(--board-interior));
-  --flag-size:clamp(10px,calc(var(--tile-slot) * .37),29px);
+  --flag-size:clamp(10px,min(var(--tile-slot) * .37,5cqw),29px);
   --board-track:12.5% repeat(var(--board-interior),minmax(0,1fr)) 12.5%;
   grid-template-columns:var(--board-track);
   grid-template-rows:var(--board-track);
@@ -67,15 +67,17 @@
 .tile-card.edge-top .tile-copy { flex-direction:column-reverse; }
 
 :is(.tile,.game-tile) .tile-copy .tile-name {
-  --fit-width:calc(var(--copy-width) / max(1,var(--label-chars) * .47));
   --fit-height:calc(var(--label-height) / max(1,var(--label-lines)));
-  display:grid; width:100%; margin:0; text-align:center; overflow:hidden;
+  --label-size:min(var(--fit-height),var(--copy-width) * var(--label-scale,.39),var(--label-cap,21px));
+  display:grid; justify-items:center; grid-template-columns:minmax(0,1fr); flex:none; width:100%; max-height:none; margin:0; text-align:center;
   writing-mode:horizontal-tb; transform:none;
-  font-family:'Roboto Condensed','Arial Narrow','DM Sans',sans-serif;
-  font-size:clamp(6px,min(var(--fit-width),var(--fit-height),var(--copy-width) * .36),19px); line-height:1.01;
+  font-family:'Yanone Kaffeesatz','Arial Narrow','DM Sans',sans-serif; font-weight:400;
+  font-size:max(1px,var(--fitted-size,var(--label-size))); line-height:1; letter-spacing:0;
 }
-.tile-name>span { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tile-name>span { width:max-content; white-space:nowrap; }
+.map-library-preview .corner .tile-copy { --label-cap:12px; --label-scale:.25; }
 .tile-copy .tile-icon { flex:none; }
+.tile-copy .tile-icon:empty { display:none; }
 :is(.tile,.game-tile) .tile-copy .tile-icon>svg { width:var(--icon-size); height:auto; }
 .tile-copy .tile-icon .deck-emblem { width:var(--icon-size); }
 .tile-rebate .tile-icon { color:#9ce1ab; }
@@ -91,17 +93,19 @@
   background:#dec19a; color:#332418; box-shadow:inset 0 1px #fff9,0 2px 9px #160f0abf;
 }
 :is(.tile,.game-tile).tile-start .tile-copy .tile-icon>svg { width:59%; }
-:is(.tile,.game-tile).tile-start .tile-copy .tile-name { color:#f6dab3; text-transform:uppercase; letter-spacing:.065em; font-weight:850; }
+:is(.tile,.game-tile).tile-start .tile-copy .tile-name { color:#f6dab3; text-transform:uppercase; letter-spacing:.065em; font-weight:700; }
 
 :is(.tile,.game-tile)>.tile-price {
   position:absolute; z-index:2; margin:0; order:0; padding:clamp(1px,calc(var(--tile-slot) * .045),4px);
-  max-inline-size:96%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  writing-mode:horizontal-tb; white-space:nowrap;
+  top:var(--price-y,50%); left:var(--price-x,50%); translate:-50% -50%;
+  transform:rotate(var(--price-turn,0deg));
   font-size:clamp(5px,calc(var(--tile-slot) * .18),13px); line-height:1;
 }
-.edge-top>.tile-price { top:var(--tile-inset); left:50%; translate:-50% 0; }
-.edge-bottom>.tile-price { bottom:var(--tile-inset); left:50%; translate:-50% 0; }
-.edge-left>.tile-price { left:var(--tile-inset); top:50%; translate:0 -50%; transform:none; }
-.edge-right>.tile-price { right:var(--tile-inset); top:50%; translate:0 -50%; transform:rotate(180deg); }
+.edge-top>.tile-price { --price-y:12.5%; }
+.edge-bottom>.tile-price { --price-y:87.5%; }
+.edge-left>.tile-price { --price-x:12.5%; --price-turn:90deg; }
+.edge-right>.tile-price { --price-x:87.5%; --price-turn:-90deg; }
 
 :is(.tile,.game-tile)>.flag-badge { width:var(--flag-size); height:var(--flag-size); }
 .edge-top>.flag-badge { bottom:calc(var(--flag-size) * -.5); }

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "India",
-  "description": "Cities grouped by state, from the Brahmaputra valley to the Konkan coast.",
+  "description": "From Assam to Maharashtra, collect cities in the same state to complete a set.",
   "theme": {
     "board": "#1c1b22",
     "accent": "#e5ac73"
@@ -81,12 +81,6 @@
       "flag": "IN"
     },
     {
-      "id": "community-1",
-      "type": "card",
-      "name": "Treasure",
-      "deckId": "community"
-    },
-    {
       "id": "orchard",
       "type": "property",
       "name": "Dibrugarh",
@@ -101,6 +95,12 @@
         450
       ],
       "flag": "IN"
+    },
+    {
+      "id": "community-1",
+      "type": "card",
+      "name": "Treasure",
+      "deckId": "community"
     },
     {
       "id": "income-tax",
@@ -129,12 +129,6 @@
         550
       ],
       "flag": "IN"
-    },
-    {
-      "id": "chance-1",
-      "type": "card",
-      "name": "Surprise",
-      "deckId": "chance"
     },
     {
       "id": "marina",
@@ -169,6 +163,12 @@
       "flag": "IN"
     },
     {
+      "id": "chance-1",
+      "type": "card",
+      "name": "Surprise",
+      "deckId": "chance"
+    },
+    {
       "id": "jail",
       "type": "jail",
       "name": "Jail / visiting"
@@ -188,12 +188,6 @@
         750
       ],
       "flag": "IN"
-    },
-    {
-      "id": "electric",
-      "type": "utility",
-      "name": "Solar Grid",
-      "price": 150
     },
     {
       "id": "rose",
@@ -228,6 +222,12 @@
       "flag": "IN"
     },
     {
+      "id": "electric",
+      "type": "utility",
+      "name": "Solar Grid",
+      "price": 150
+    },
+    {
       "id": "north-station",
       "type": "station",
       "name": "Delhi Airport",
@@ -248,12 +248,6 @@
         950
       ],
       "flag": "IN"
-    },
-    {
-      "id": "community-2",
-      "type": "card",
-      "name": "Treasure",
-      "deckId": "community"
     },
     {
       "id": "spice",
@@ -288,6 +282,12 @@
       "flag": "IN"
     },
     {
+      "id": "community-2",
+      "type": "card",
+      "name": "Treasure",
+      "deckId": "community"
+    },
+    {
       "id": "parking",
       "type": "parking",
       "name": "Hill Retreat"
@@ -307,12 +307,6 @@
         1050
       ],
       "flag": "IN"
-    },
-    {
-      "id": "chance-2",
-      "type": "card",
-      "name": "Surprise",
-      "deckId": "chance"
     },
     {
       "id": "vista",
@@ -345,6 +339,12 @@
         1100
       ],
       "flag": "IN"
+    },
+    {
+      "id": "chance-2",
+      "type": "card",
+      "name": "Surprise",
+      "deckId": "chance"
     },
     {
       "id": "east-station",
@@ -385,12 +385,6 @@
       "flag": "IN"
     },
     {
-      "id": "water",
-      "type": "utility",
-      "name": "Reservoir Works",
-      "price": 150
-    },
-    {
       "id": "amber",
       "type": "property",
       "name": "Thiruvananthapuram",
@@ -405,6 +399,12 @@
         1200
       ],
       "flag": "IN"
+    },
+    {
+      "id": "water",
+      "type": "utility",
+      "name": "Reservoir Works",
+      "price": 150
     },
     {
       "id": "go-jail",
@@ -444,12 +444,6 @@
       "flag": "IN"
     },
     {
-      "id": "community-3",
-      "type": "card",
-      "name": "Treasure",
-      "deckId": "community"
-    },
-    {
       "id": "forest",
       "type": "property",
       "name": "Bengaluru",
@@ -466,16 +460,16 @@
       "flag": "IN"
     },
     {
+      "id": "community-3",
+      "type": "card",
+      "name": "Treasure",
+      "deckId": "community"
+    },
+    {
       "id": "south-station",
       "type": "station",
       "name": "Mumbai Airport",
       "price": 200
-    },
-    {
-      "id": "chance-3",
-      "type": "card",
-      "name": "Surprise",
-      "deckId": "chance"
     },
     {
       "id": "royal",
@@ -494,12 +488,6 @@
       "flag": "IN"
     },
     {
-      "id": "luxury-tax",
-      "type": "tax",
-      "name": "Luxury tax",
-      "amount": 100
-    },
-    {
       "id": "grand",
       "type": "property",
       "name": "Mumbai",
@@ -514,6 +502,18 @@
         2000
       ],
       "flag": "IN"
+    },
+    {
+      "id": "chance-3",
+      "type": "card",
+      "name": "Surprise",
+      "deckId": "chance"
+    },
+    {
+      "id": "luxury-tax",
+      "type": "tax",
+      "name": "Luxury tax",
+      "amount": 100
     }
   ],
   "decks": [

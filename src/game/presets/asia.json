@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Asia",
-  "description": "Trade routes linking Gulf ports, Central Asian rail hubs and Pacific cities.",
+  "description": "Eight Asian countries, each with two or three cities. Collect every city in a country to complete its set.",
   "theme": {
     "board": "#132230",
     "accent": "#f2bd7d"
@@ -11,49 +11,49 @@
   "sets": [
     {
       "id": "umber",
-      "name": "Gulf Ports",
+      "name": "Oman",
       "color": "#b07751",
       "houseCost": 50
     },
     {
       "id": "sky",
-      "name": "South Asia",
+      "name": "India",
       "color": "#58a8c7",
       "houseCost": 50
     },
     {
       "id": "rose",
-      "name": "Himalayas",
+      "name": "Nepal",
       "color": "#db7390",
       "houseCost": 100
     },
     {
       "id": "orange",
-      "name": "Central Asia",
+      "name": "Kazakhstan",
       "color": "#d69e54",
       "houseCost": 100
     },
     {
       "id": "red",
-      "name": "Mainland Southeast Asia",
+      "name": "Vietnam",
       "color": "#bb6464",
       "houseCost": 150
     },
     {
       "id": "yellow",
-      "name": "Maritime Southeast Asia",
+      "name": "Malaysia",
       "color": "#cfba63",
       "houseCost": 150
     },
     {
       "id": "green",
-      "name": "East Asia",
+      "name": "South Korea",
       "color": "#70ae88",
       "houseCost": 200
     },
     {
       "id": "blue",
-      "name": "Pacific Hubs",
+      "name": "Japan",
       "color": "#777ec6",
       "houseCost": 200
     }
@@ -81,15 +81,9 @@
       "flag": "OM"
     },
     {
-      "id": "community-1",
-      "type": "card",
-      "name": "Treasure",
-      "deckId": "community"
-    },
-    {
       "id": "orchard",
       "type": "property",
-      "name": "Doha",
+      "name": "Salalah",
       "setId": "umber",
       "price": 60,
       "rent": [
@@ -100,7 +94,13 @@
         320,
         450
       ],
-      "flag": "QA"
+      "flag": "OM"
+    },
+    {
+      "id": "community-1",
+      "type": "card",
+      "name": "Treasure",
+      "deckId": "community"
     },
     {
       "id": "income-tax",
@@ -117,7 +117,7 @@
     {
       "id": "harbor",
       "type": "property",
-      "name": "Colombo",
+      "name": "Jaipur",
       "setId": "sky",
       "price": 100,
       "rent": [
@@ -128,18 +128,12 @@
         400,
         550
       ],
-      "flag": "LK"
-    },
-    {
-      "id": "chance-1",
-      "type": "card",
-      "name": "Surprise",
-      "deckId": "chance"
+      "flag": "IN"
     },
     {
       "id": "marina",
       "type": "property",
-      "name": "Dhaka",
+      "name": "Mumbai",
       "setId": "sky",
       "price": 100,
       "rent": [
@@ -150,12 +144,12 @@
         400,
         550
       ],
-      "flag": "BD"
+      "flag": "IN"
     },
     {
       "id": "lighthouse",
       "type": "property",
-      "name": "Mumbai",
+      "name": "Kolkata",
       "setId": "sky",
       "price": 120,
       "rent": [
@@ -167,6 +161,12 @@
         600
       ],
       "flag": "IN"
+    },
+    {
+      "id": "chance-1",
+      "type": "card",
+      "name": "Surprise",
+      "deckId": "chance"
     },
     {
       "id": "jail",
@@ -190,12 +190,6 @@
       "flag": "NP"
     },
     {
-      "id": "electric",
-      "type": "utility",
-      "name": "Wind Farm",
-      "price": 150
-    },
-    {
       "id": "rose",
       "type": "property",
       "name": "Kathmandu",
@@ -214,7 +208,7 @@
     {
       "id": "magnolia",
       "type": "property",
-      "name": "Thimphu",
+      "name": "Biratnagar",
       "setId": "rose",
       "price": 160,
       "rent": [
@@ -225,7 +219,13 @@
         700,
         900
       ],
-      "flag": "BT"
+      "flag": "NP"
+    },
+    {
+      "id": "electric",
+      "type": "utility",
+      "name": "Wind Farm",
+      "price": 150
     },
     {
       "id": "north-station",
@@ -236,7 +236,7 @@
     {
       "id": "copper",
       "type": "property",
-      "name": "Bishkek",
+      "name": "Shymkent",
       "setId": "orange",
       "price": 180,
       "rent": [
@@ -247,18 +247,12 @@
         750,
         950
       ],
-      "flag": "KG"
-    },
-    {
-      "id": "community-2",
-      "type": "card",
-      "name": "Treasure",
-      "deckId": "community"
+      "flag": "KZ"
     },
     {
       "id": "spice",
       "type": "property",
-      "name": "Samarkand",
+      "name": "Almaty",
       "setId": "orange",
       "price": 180,
       "rent": [
@@ -269,12 +263,12 @@
         750,
         950
       ],
-      "flag": "UZ"
+      "flag": "KZ"
     },
     {
       "id": "merchant",
       "type": "property",
-      "name": "Almaty",
+      "name": "Astana",
       "setId": "orange",
       "price": 200,
       "rent": [
@@ -288,6 +282,12 @@
       "flag": "KZ"
     },
     {
+      "id": "community-2",
+      "type": "card",
+      "name": "Treasure",
+      "deckId": "community"
+    },
+    {
       "id": "parking",
       "type": "parking",
       "name": "Island Break"
@@ -295,7 +295,7 @@
     {
       "id": "summit",
       "type": "property",
-      "name": "Phnom Penh",
+      "name": "Huế",
       "setId": "red",
       "price": 220,
       "rent": [
@@ -306,18 +306,12 @@
         875,
         1050
       ],
-      "flag": "KH"
-    },
-    {
-      "id": "chance-2",
-      "type": "card",
-      "name": "Surprise",
-      "deckId": "chance"
+      "flag": "VN"
     },
     {
       "id": "vista",
       "type": "property",
-      "name": "Hanoi",
+      "name": "Đà Nẵng",
       "setId": "red",
       "price": 220,
       "rent": [
@@ -333,7 +327,7 @@
     {
       "id": "beacon",
       "type": "property",
-      "name": "Bangkok",
+      "name": "Hanoi",
       "setId": "red",
       "price": 240,
       "rent": [
@@ -344,7 +338,13 @@
         925,
         1100
       ],
-      "flag": "TH"
+      "flag": "VN"
+    },
+    {
+      "id": "chance-2",
+      "type": "card",
+      "name": "Surprise",
+      "deckId": "chance"
     },
     {
       "id": "east-station",
@@ -355,7 +355,7 @@
     {
       "id": "golden",
       "type": "property",
-      "name": "Manila",
+      "name": "Ipoh",
       "setId": "yellow",
       "price": 260,
       "rent": [
@@ -366,12 +366,12 @@
         975,
         1150
       ],
-      "flag": "PH"
+      "flag": "MY"
     },
     {
       "id": "sunflower",
       "type": "property",
-      "name": "Jakarta",
+      "name": "George Town",
       "setId": "yellow",
       "price": 260,
       "rent": [
@@ -382,18 +382,12 @@
         975,
         1150
       ],
-      "flag": "ID"
-    },
-    {
-      "id": "water",
-      "type": "utility",
-      "name": "Desalination Plant",
-      "price": 150
+      "flag": "MY"
     },
     {
       "id": "amber",
       "type": "property",
-      "name": "Singapore",
+      "name": "Kuala Lumpur",
       "setId": "yellow",
       "price": 280,
       "rent": [
@@ -404,7 +398,13 @@
         1025,
         1200
       ],
-      "flag": "SG"
+      "flag": "MY"
+    },
+    {
+      "id": "water",
+      "type": "utility",
+      "name": "Desalination Plant",
+      "price": 150
     },
     {
       "id": "go-jail",
@@ -414,7 +414,7 @@
     {
       "id": "willow",
       "type": "property",
-      "name": "Busan",
+      "name": "Daegu",
       "setId": "green",
       "price": 300,
       "rent": [
@@ -430,7 +430,7 @@
     {
       "id": "cedar",
       "type": "property",
-      "name": "Taipei",
+      "name": "Busan",
       "setId": "green",
       "price": 300,
       "rent": [
@@ -441,18 +441,12 @@
         1100,
         1275
       ],
-      "flag": "TW"
-    },
-    {
-      "id": "community-3",
-      "type": "card",
-      "name": "Treasure",
-      "deckId": "community"
+      "flag": "KR"
     },
     {
       "id": "forest",
       "type": "property",
-      "name": "Osaka",
+      "name": "Seoul",
       "setId": "green",
       "price": 320,
       "rent": [
@@ -463,7 +457,13 @@
         1200,
         1400
       ],
-      "flag": "JP"
+      "flag": "KR"
+    },
+    {
+      "id": "community-3",
+      "type": "card",
+      "name": "Treasure",
+      "deckId": "community"
     },
     {
       "id": "south-station",
@@ -472,15 +472,9 @@
       "price": 200
     },
     {
-      "id": "chance-3",
-      "type": "card",
-      "name": "Surprise",
-      "deckId": "chance"
-    },
-    {
       "id": "royal",
       "type": "property",
-      "name": "Seoul",
+      "name": "Kyoto",
       "setId": "blue",
       "price": 350,
       "rent": [
@@ -491,13 +485,7 @@
         1300,
         1500
       ],
-      "flag": "KR"
-    },
-    {
-      "id": "luxury-tax",
-      "type": "tax",
-      "name": "Luxury tax",
-      "amount": 100
+      "flag": "JP"
     },
     {
       "id": "grand",
@@ -514,6 +502,18 @@
         2000
       ],
       "flag": "JP"
+    },
+    {
+      "id": "chance-3",
+      "type": "card",
+      "name": "Surprise",
+      "deckId": "chance"
+    },
+    {
+      "id": "luxury-tax",
+      "type": "tax",
+      "name": "Luxury tax",
+      "amount": 100
     }
   ],
   "decks": [
@@ -589,7 +589,7 @@
         },
         {
           "id": "summit-trip",
-          "text": "Travel to Phnom Penh.",
+          "text": "Travel to Huế.",
           "effect": {
             "type": "move-to",
             "spaceId": "summit",

@@ -16,6 +16,26 @@ it.each([...mapPresets, ...featuredCommunityMaps])('$map.name imports and passes
   expect(validateMap(imported!)).toEqual([]);
 });
 
+it.each(featuredCommunityMaps.filter(({ id }) => id !== 'grand-tour'))('$map.name keeps each geographic set together', ({ map }) => {
+  for (const set of map.sets) {
+    const positions = map.spaces.flatMap((space, index) => space.type === 'property' && space.setId === set.id ? [index] : []);
+    expect(positions.length).toBeGreaterThanOrEqual(2);
+    expect(positions.length).toBeLessThanOrEqual(3);
+    expect(positions).toEqual(positions.map((_, i) => positions[0] + i));
+  }
+});
+
+it('uses one distinct country per Asia set', () => {
+  const asia = featuredCommunityMaps.find(({ id }) => id === 'asia')!.map;
+  const flags = asia.sets.map((set) => {
+    const members = asia.spaces.filter((space) => space.type === 'property' && space.setId === set.id);
+    const groupFlags = new Set(members.map((space) => space.flag));
+    expect(groupFlags.size).toBe(1);
+    return [...groupFlags][0];
+  });
+  expect(new Set(flags)).toEqual(new Set(['OM', 'IN', 'NP', 'KZ', 'VN', 'MY', 'KR', 'JP']));
+});
+
 it.each([fourFrontiers, landmarkStakes])('$name maps every space to a distinct perimeter position', (map) => {
   const side = spacesPerSide(map.spaces.length);
   const positions = map.spaces.map((_, index) => tilePosition(index, side));

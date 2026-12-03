@@ -44,6 +44,7 @@ export function PropertyPopover({ inspection, map, settings, game, seatId, busy,
   const owner = game?.players.find((player) => player.id === holding?.owner);
   const me = game?.players.find((player) => player.id === seatId);
   const set = space.type === 'property' ? map.sets.find((group) => group.id === space.setId) : undefined;
+  const setMembers = set ? map.spaces.filter((item) => item.type === 'property' && item.setId === set.id) : [];
   const level = holding?.buildings ?? 0;
   const mortgaged = Boolean(holding?.mortgaged);
   const rentPaused = mortgaged || Boolean(owner?.inJail && settings.noRentInJail);
@@ -74,6 +75,10 @@ export function PropertyPopover({ inspection, map, settings, game, seatId, busy,
       <button className="deed-dismiss" aria-label="Close property card" onClick={() => popup.current?.hidePopover()}><X size={17} /></button>
     </header>
     {ownable ? <>
+      {set && <div className="deed-set" aria-label="Property set">
+        <strong>{set.name}</strong><span>{setMembers.length} {setMembers.length === 1 ? 'property' : 'properties'}</span>
+        {setMembers.length > 1 && <p>{setMembers.map(({ name }) => name).join(' · ')}</p>}
+      </div>}
       <RentSchedule space={space} map={map} game={game} settings={settings} owner={owner?.id} level={level} paused={rentPaused} />
       {rentPaused && <p className="deed-note">{mortgaged ? 'Rent paused while mortgaged.' : 'Rent paused while the owner is in jail.'}</p>}
       {canManage && (
