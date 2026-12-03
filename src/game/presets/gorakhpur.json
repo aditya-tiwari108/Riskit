@@ -1,60 +1,61 @@
 {
   "version": 1,
   "name": "Gorakhpur",
-  "description": "Local neighborhoods, district towns, parks and landmarks around Ramgarh Tal.",
+  "description": "A city circuit through Rapti Nagar, the old markets, local parks, museums, and the Ramgarh Tal waterfront.",
   "theme": {
     "board": "#182520",
-    "accent": "#aaca87"
+    "accent": "#aaca87",
+    "tileArt": "gorakhpur-postcards"
   },
   "startCash": 1500,
   "salary": 200,
   "sets": [
     {
       "id": "umber",
-      "name": "District Routes",
-      "color": "#b07751",
+      "name": "North Gorakhpur",
+      "color": "#ba784e",
       "houseCost": 50
     },
     {
       "id": "sky",
-      "name": "Local Markets",
-      "color": "#58a8c7",
+      "name": "City Crossroads",
+      "color": "#d09b57",
       "houseCost": 50
     },
     {
       "id": "rose",
-      "name": "Parks",
-      "color": "#db7390",
+      "name": "Neighborhoods",
+      "color": "#c47e61",
       "houseCost": 100
     },
     {
       "id": "orange",
-      "name": "East Gorakhpur",
-      "color": "#d69e54",
+      "name": "City Parks",
+      "color": "#859862",
       "houseCost": 100
     },
     {
       "id": "red",
-      "name": "City Neighborhoods",
-      "color": "#bb6464",
+      "name": "Museums and Science",
+      "color": "#c39062",
       "houseCost": 150
     },
     {
       "id": "yellow",
-      "name": "Old City",
-      "color": "#cfba63",
+      "name": "Old City Heritage",
+      "color": "#cf9860",
       "houseCost": 150
     },
     {
       "id": "green",
-      "name": "City Museums",
-      "color": "#70ae88",
+      "name": "Family Outings",
+      "color": "#a1a35e",
       "houseCost": 200
     },
     {
       "id": "blue",
-      "name": "Lakeside",
-      "color": "#777ec6",
+      "name": "Ramgarh Lakeside",
+      "color": "#639b91",
       "houseCost": 200
     }
   ],
@@ -67,7 +68,7 @@
     {
       "id": "cobbler",
       "type": "property",
-      "name": "Sahjanwa",
+      "name": "Rapti Nagar",
       "setId": "umber",
       "price": 60,
       "rent": [
@@ -77,8 +78,7 @@
         90,
         160,
         250
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "community-1",
@@ -89,7 +89,7 @@
     {
       "id": "orchard",
       "type": "property",
-      "name": "Campierganj",
+      "name": "Shahpur",
       "setId": "umber",
       "price": 60,
       "rent": [
@@ -99,8 +99,7 @@
         180,
         320,
         450
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "income-tax",
@@ -112,32 +111,11 @@
       "id": "west-station",
       "type": "station",
       "name": "Gorakhpur Junction",
-      "price": 200
+      "price": 200,
+      "mode": "rail"
     },
     {
       "id": "harbor",
-      "type": "property",
-      "name": "Reti Chowk",
-      "setId": "sky",
-      "price": 100,
-      "rent": [
-        6,
-        30,
-        90,
-        270,
-        400,
-        550
-      ],
-      "flag": "IN"
-    },
-    {
-      "id": "chance-1",
-      "type": "card",
-      "name": "Surprise",
-      "deckId": "chance"
-    },
-    {
-      "id": "marina",
       "type": "property",
       "name": "Asuran Chowk",
       "setId": "sky",
@@ -149,13 +127,33 @@
         270,
         400,
         550
-      ],
-      "flag": "IN"
+      ]
+    },
+    {
+      "id": "chance-1",
+      "type": "card",
+      "name": "Surprise",
+      "deckId": "chance"
+    },
+    {
+      "id": "marina",
+      "type": "property",
+      "name": "Golghar",
+      "setId": "sky",
+      "price": 100,
+      "rent": [
+        6,
+        30,
+        90,
+        270,
+        400,
+        550
+      ]
     },
     {
       "id": "lighthouse",
       "type": "property",
-      "name": "Golghar",
+      "name": "Mohaddipur",
       "setId": "sky",
       "price": 120,
       "rent": [
@@ -165,8 +163,7 @@
         300,
         450,
         600
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "jail",
@@ -176,7 +173,7 @@
     {
       "id": "camellia",
       "type": "property",
-      "name": "Lal Diggi",
+      "name": "Rustampur",
       "setId": "rose",
       "price": 140,
       "rent": [
@@ -186,19 +183,18 @@
         450,
         625,
         750
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "electric",
       "type": "utility",
-      "name": "City Power Grid",
+      "name": "Mohaddipur Substation",
       "price": 150
     },
     {
       "id": "rose",
       "type": "property",
-      "name": "Premchand Park",
+      "name": "Betiahata",
       "setId": "rose",
       "price": 140,
       "rent": [
@@ -208,13 +204,12 @@
         450,
         625,
         750
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "magnolia",
       "type": "property",
-      "name": "Vindhyavasini Park",
+      "name": "Civil Lines",
       "setId": "rose",
       "price": 160,
       "rent": [
@@ -224,19 +219,19 @@
         500,
         700,
         900
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "north-station",
       "type": "station",
-      "name": "Domingarh Station",
-      "price": 200
+      "name": "Gorakhpur Cantt",
+      "price": 200,
+      "mode": "rail"
     },
     {
       "id": "copper",
       "type": "property",
-      "name": "Pipraich",
+      "name": "Premchand Park",
       "setId": "orange",
       "price": 180,
       "rent": [
@@ -246,8 +241,7 @@
         550,
         750,
         950
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "community-2",
@@ -258,7 +252,7 @@
     {
       "id": "spice",
       "type": "property",
-      "name": "Kusumhi",
+      "name": "Vindhyavasini Park",
       "setId": "orange",
       "price": 180,
       "rent": [
@@ -268,13 +262,12 @@
         550,
         750,
         950
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "merchant",
       "type": "property",
-      "name": "Chauri Chaura",
+      "name": "Champa Devi Park",
       "setId": "orange",
       "price": 200,
       "rent": [
@@ -284,8 +277,7 @@
         600,
         800,
         1000
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "parking",
@@ -295,7 +287,7 @@
     {
       "id": "summit",
       "type": "property",
-      "name": "Betiahata",
+      "name": "Rail Museum",
       "setId": "red",
       "price": 220,
       "rent": [
@@ -305,8 +297,7 @@
         700,
         875,
         1050
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "chance-2",
@@ -317,7 +308,7 @@
     {
       "id": "vista",
       "type": "property",
-      "name": "Civil Lines",
+      "name": "Bauddha Museum",
       "setId": "red",
       "price": 220,
       "rent": [
@@ -327,13 +318,12 @@
         700,
         875,
         1050
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "beacon",
       "type": "property",
-      "name": "Rapti Nagar",
+      "name": "Planetarium",
       "setId": "red",
       "price": 240,
       "rent": [
@@ -343,33 +333,17 @@
         750,
         925,
         1100
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "east-station",
       "type": "station",
-      "name": "Nakti Dei Bus Stop",
-      "price": 200
+      "name": "Gorakhpur Bus Station",
+      "price": 200,
+      "mode": "bus"
     },
     {
       "id": "golden",
-      "type": "property",
-      "name": "Urdu Bazaar",
-      "setId": "yellow",
-      "price": 260,
-      "rent": [
-        22,
-        110,
-        330,
-        800,
-        975,
-        1150
-      ],
-      "flag": "IN"
-    },
-    {
-      "id": "sunflower",
       "type": "property",
       "name": "Imambara",
       "setId": "yellow",
@@ -381,19 +355,33 @@
         800,
         975,
         1150
-      ],
-      "flag": "IN"
+      ]
+    },
+    {
+      "id": "sunflower",
+      "type": "property",
+      "name": "Gita Press",
+      "setId": "yellow",
+      "price": 260,
+      "rent": [
+        22,
+        110,
+        330,
+        800,
+        975,
+        1150
+      ]
     },
     {
       "id": "water",
       "type": "utility",
-      "name": "Rapti Waterworks",
+      "name": "Jal Kal",
       "price": 150
     },
     {
       "id": "amber",
       "type": "property",
-      "name": "Gita Press",
+      "name": "Gorakhnath Temple",
       "setId": "yellow",
       "price": 280,
       "rent": [
@@ -403,8 +391,7 @@
         850,
         1025,
         1200
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "go-jail",
@@ -414,7 +401,7 @@
     {
       "id": "willow",
       "type": "property",
-      "name": "Rail Museum",
+      "name": "Indira Bal Vihar",
       "setId": "green",
       "price": 300,
       "rent": [
@@ -424,13 +411,12 @@
         900,
         1100,
         1275
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "cedar",
       "type": "property",
-      "name": "Buddha Museum",
+      "name": "Neer Nikunj",
       "setId": "green",
       "price": 300,
       "rent": [
@@ -440,8 +426,7 @@
         900,
         1100,
         1275
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "community-3",
@@ -452,7 +437,7 @@
     {
       "id": "forest",
       "type": "property",
-      "name": "Planetarium",
+      "name": "Gorakhpur Zoo",
       "setId": "green",
       "price": 320,
       "rent": [
@@ -462,14 +447,14 @@
         1000,
         1200,
         1400
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "south-station",
       "type": "station",
       "name": "Gorakhpur Airport",
-      "price": 200
+      "price": 200,
+      "mode": "air"
     },
     {
       "id": "chance-3",
@@ -480,7 +465,7 @@
     {
       "id": "royal",
       "type": "property",
-      "name": "Taramandal",
+      "name": "Circuit House",
       "setId": "blue",
       "price": 350,
       "rent": [
@@ -490,8 +475,7 @@
         1100,
         1300,
         1500
-      ],
-      "flag": "IN"
+      ]
     },
     {
       "id": "luxury-tax",
@@ -502,7 +486,7 @@
     {
       "id": "grand",
       "type": "property",
-      "name": "Ramgarh Tal Jetty",
+      "name": "Ramgarh Tal",
       "setId": "blue",
       "price": 400,
       "rent": [
@@ -512,8 +496,7 @@
         1400,
         1700,
         2000
-      ],
-      "flag": "IN"
+      ]
     }
   ],
   "decks": [
@@ -571,7 +554,7 @@
         },
         {
           "id": "grand",
-          "text": "Travel to Ramgarh Tal Jetty.",
+          "text": "Travel to Ramgarh Tal.",
           "effect": {
             "type": "move-to",
             "spaceId": "grand",
@@ -580,7 +563,7 @@
         },
         {
           "id": "rose-trip",
-          "text": "Travel to Premchand Park.",
+          "text": "Travel to Betiahata.",
           "effect": {
             "type": "move-to",
             "spaceId": "rose",
@@ -589,7 +572,7 @@
         },
         {
           "id": "summit-trip",
-          "text": "Travel to Betiahata.",
+          "text": "Travel to Rail Museum.",
           "effect": {
             "type": "move-to",
             "spaceId": "summit",

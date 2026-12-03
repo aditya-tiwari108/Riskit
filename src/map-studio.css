@@ -50,7 +50,7 @@
 .map-library-preview { min-width:0; display:grid; gap:10px; }
 .map-library-preview h3 { margin:0; font-size:17px; overflow-wrap:anywhere; }
 .map-library-preview p { margin:3px 0 0; color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
-.map-library-preview .board { max-width:min(100%,52dvh); justify-self:center; }
+.map-library-preview .board { max-width:min(100%,61dvh); justify-self:center; }
 .map-library-actions { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
 .map-library-actions .primary,.map-library-actions .outline-button,.map-library-publish .outline-button { min-height:36px; padding:7px 10px; gap:6px; }
 .map-library-publish { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-top:10px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }

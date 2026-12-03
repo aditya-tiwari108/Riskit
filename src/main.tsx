@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeft, ArrowRight, Dice5, KeyRound, UsersRound } from 'lucide-react';
 import { upgradeLegacyMap } from './game/classic-map';
-import { globalExchange } from './game/preset-boards';
+import { fourFrontiers } from './game/preset-boards';
 import { defaultSettings, type BoardMap } from './game/types';
 import { validateMap } from './game/validate-map';
 import { MapEditor } from './MapEditor';
@@ -26,8 +26,8 @@ const clone = <T,>(item: T): T => structuredClone(item);
 function App() {
   const [view, setView] = useState<View>('home');
   const [map, setMap] = useState<BoardMap>(() => {
-    try { const saved = parseMap(JSON.parse(localStorage.getItem('riskit-map-v1') ?? 'null')); return saved ? upgradeLegacyMap(saved) : clone(globalExchange); }
-    catch { return clone(globalExchange); }
+    try { const saved = parseMap(JSON.parse(localStorage.getItem('riskit-map-v1') ?? 'null')); return saved ? upgradeLegacyMap(saved) : clone(fourFrontiers); }
+    catch { return clone(fourFrontiers); }
   });
   const settings = defaultSettings;
   const [nickname, setNickname] = useState(() => { try { return localStorage.getItem('riskit-nickname') ?? ''; } catch { return ''; } });
@@ -66,10 +66,10 @@ function App() {
             if (!(cause instanceof Error) || !cause.message.toLowerCase().includes('unavailable')) throw cause;
           }
         }
-        const result = await roomRequest<{ room: RoomView; inviteSecret: string }>({ type: 'create', name: nickname.trim(), map: globalExchange, settings: { ...settings, privateRoom: false } });
+        const result = await roomRequest<{ room: RoomView; inviteSecret: string }>({ type: 'create', name: nickname.trim(), map: fourFrontiers, settings: { ...settings, privateRoom: false, startingCash: fourFrontiers.startCash } });
         openRoom(result.room, result.inviteSecret);
       } else if (mode === 'create') {
-        const result = await roomRequest<{ room: RoomView; inviteSecret: string }>({ type: 'create', name: nickname.trim(), map, settings });
+        const result = await roomRequest<{ room: RoomView; inviteSecret: string }>({ type: 'create', name: nickname.trim(), map, settings: { ...settings, startingCash: map.startCash } });
         openRoom(result.room, result.inviteSecret);
       } else if (mode === 'join' && (invite || pendingInvite)) {
         const selectedInvite = invite ?? pendingInvite!;

@@ -4,15 +4,14 @@ import india from './presets/india.json';
 import asia from './presets/asia.json';
 import uttarPradesh from './presets/uttar-pradesh.json';
 import gorakhpur from './presets/gorakhpur.json';
-import { districtSiege, fortuneCircuit, globalExchange, monumentSprint } from './preset-boards';
+import { fortuneBelt, fourFrontiers, landmarkStakes } from './preset-boards';
 
 type CatalogMap = { id: string; map: BoardMap };
 
 export const mapPresets: readonly CatalogMap[] = [
-  { id: 'global-exchange', map: globalExchange },
-  { id: 'district-siege', map: districtSiege },
-  { id: 'fortune-circuit', map: fortuneCircuit },
-  { id: 'monument-sprint', map: monumentSprint },
+  { id: 'four-frontiers', map: fourFrontiers },
+  { id: 'fortune-belt', map: fortuneBelt },
+  { id: 'landmark-stakes', map: landmarkStakes },
 ];
 
 export const featuredCommunityMaps: readonly CatalogMap[] = [

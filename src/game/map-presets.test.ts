@@ -3,9 +3,12 @@ import { parseMap } from './map-schema';
 import { featuredCommunityMaps, mapPresets } from './map-presets';
 import { validateMap } from './validate-map';
 import { spacesPerSide, tileEdge, tilePosition } from './board-geometry';
-import { districtSiege, fortuneCircuit, globalExchange, monumentSprint } from './preset-boards';
+import { fortuneBelt, fourFrontiers, landmarkStakes } from './preset-boards';
 import { buyProperty, changeBuilding, newGame, roll } from './turns';
 import { defaultSettings } from './types';
+import { outcomeCue } from '../client/game-cues';
+
+const players = [{ id: 'a', name: 'Alex' }, { id: 'b', name: 'Morgan' }];
 
 it.each([...mapPresets, ...featuredCommunityMaps])('$map.name imports and passes the game rules', ({ map }) => {
   const imported = parseMap(JSON.parse(JSON.stringify(map)));
@@ -13,7 +16,7 @@ it.each([...mapPresets, ...featuredCommunityMaps])('$map.name imports and passes
   expect(validateMap(imported!)).toEqual([]);
 });
 
-it.each([globalExchange, monumentSprint])('$name maps every space to a distinct perimeter position', (map) => {
+it.each([fourFrontiers, landmarkStakes])('$name maps every space to a distinct perimeter position', (map) => {
   const side = spacesPerSide(map.spaces.length);
   const positions = map.spaces.map((_, index) => tilePosition(index, side));
   expect(new Set(positions.map(({ gridColumn, gridRow }) => `${gridColumn},${gridRow}`)).size).toBe(map.spaces.length);
@@ -21,27 +24,42 @@ it.each([globalExchange, monumentSprint])('$name maps every space to a distinct 
   expect(map.spaces.filter((_, index) => tileEdge(index, side) === 'corner').map(({ type }) => type)).toEqual(['start', 'jail', 'parking', 'go-to-jail']);
 });
 
-it('places an entire large property set on each side of District Siege', () => {
-  const side = spacesPerSide(districtSiege.spaces.length);
-  expect(districtSiege.sets).toHaveLength(4);
-  for (const [index, set] of districtSiege.sets.entries()) {
-    const spaces = districtSiege.spaces.slice(index * side + 1, (index + 1) * side);
+it('places one complete set on each side of Four Frontiers', () => {
+  const side = spacesPerSide(fourFrontiers.spaces.length);
+  expect(fourFrontiers.sets).toHaveLength(4);
+  for (const [index, set] of fourFrontiers.sets.entries()) {
+    const spaces = fourFrontiers.spaces.slice(index * side + 1, (index + 1) * side);
     const properties = spaces.filter((space) => space.type === 'property');
-    expect(properties).toHaveLength(6);
+    expect(properties).toHaveLength([5, 6, 6, 5][index]);
     expect(properties.every((space) => space.setId === set.id)).toBe(true);
   }
 });
 
-it('uses card draws on half of Fortune Circuit’s non-corner spaces', () => {
-  expect(fortuneCircuit.spaces.filter((space) => space.type === 'card')).toHaveLength((fortuneCircuit.spaces.length - 4) / 2);
+it('puts Fortune Belt cities on the horizontal edges and cards on the vertical edges', () => {
+  const side = spacesPerSide(fortuneBelt.spaces.length);
+  const edges = (type: 'card' | 'property') => fortuneBelt.spaces.flatMap((space, index) => space.type === type ? [tileEdge(index, side)] : []);
+  expect(edges('card')).toEqual([...Array(6).fill('edge-right'), ...Array(6).fill('edge-left')]);
+  expect(edges('property')).toEqual([...Array(8).fill('edge-top'), ...Array(8).fill('edge-bottom')]);
+});
+
+it('pays the Fortune Belt rebate and plays the income cue', () => {
+  const game = newGame(fortuneBelt, { ...defaultSettings, randomizeOrder: false }, players);
+  const index = game.map.spaces.findIndex((space) => space.type === 'rebate');
+  game.players[0].position = index - 3;
+  const landed = roll(game, 'a', [1, 2]);
+  expect(landed.players[0].cash).toBe(defaultSettings.startingCash + 60);
+  expect(landed.phase).toBe('end');
+  expect(outcomeCue(landed.log.slice(game.log.length))).toBe('income');
 });
 
 it('allows immediate building on a purchased landmark in a compact match', () => {
-  const game = newGame(monumentSprint, { ...defaultSettings, randomizeOrder: false }, [{ id: 'a', name: 'Alex' }, { id: 'b', name: 'Morgan' }]);
+  expect(landmarkStakes.spaces).toHaveLength(12);
+  expect(landmarkStakes.spaces.filter((space) => space.type === 'card')).toHaveLength(1);
+  const game = newGame(landmarkStakes, { ...defaultSettings, startingCash: landmarkStakes.startCash, randomizeOrder: false }, players);
   game.players[0].position = game.map.spaces.length - 1;
   const landed = roll(game, 'a', [1, 1]);
   expect(landed.phase).toBe('buy');
-  expect(landed.players[0].cash).toBe(defaultSettings.startingCash + monumentSprint.salary);
+  expect(landed.players[0].cash).toBe(landmarkStakes.startCash + landmarkStakes.salary);
   const built = changeBuilding(buyProperty(landed, 'a'), 'a', 'alhambra-1', 1);
   expect(built.holdings['alhambra-1']).toMatchObject({ owner: 'a', buildings: 1 });
 });

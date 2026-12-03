@@ -123,12 +123,13 @@ export function MapEditor({ map, errors, author, backLabel, onBack, onChange }: 
           {'price' in space && <label>Purchase price<input type="number" min="0" value={space.price} onChange={(event) => updateSpace({ ...space, price: Number(event.target.value) })} /></label>}
           <TransportFields space={space} map={map} onChange={updateSpace} />
           {space.type === 'property' && <PropertyFields space={space} map={map} onChange={onChange} updateSpace={updateSpace} />}
-          {space.type === 'tax' && <label>Tax amount<input type="number" min="0" value={space.amount} onChange={(event) => updateSpace({ ...space, amount: Number(event.target.value) })} /></label>}
+          {(space.type === 'tax' || space.type === 'rebate') && <label>{space.type === 'tax' ? 'Tax amount' : 'Rebate amount'}<input type="number" min="0" value={space.amount} onChange={(event) => updateSpace({ ...space, amount: Number(event.target.value) })} /></label>}
         </section>}
         {section === 'Board' && <section className="panel editor-panel studio-fields" aria-label="Board settings">
           <label>Map name<input value={map.name} maxLength={100} onChange={(event) => onChange({ ...map, name: event.target.value })} /></label>
           <label>Map description<textarea value={map.description} maxLength={1000} onChange={(event) => onChange({ ...map, description: event.target.value })} /></label>
           <label>Salary for passing Start<input type="number" min="0" value={map.salary} onChange={(event) => onChange({ ...map, salary: Number(event.target.value) })} /></label>
+          <label>Starting cash<input type="number" min="0" value={map.startCash} onChange={(event) => onChange({ ...map, startCash: Number(event.target.value) })} /></label>
           <label>Board color<input className="color-input" type="color" value={map.theme.board} onChange={(event) => onChange({ ...map, theme: { ...map.theme, board: event.target.value } })} /></label>
         </section>}
         {section === 'Property sets' && <SetEditor map={map} onChange={onChange} />}

@@ -1,7 +1,7 @@
 :is(.board,.game-board) {
-  --tile-slot:calc((100cqw - 2px * (var(--board-interior) + 1)) / (var(--board-interior) + 2.9));
+  --tile-slot:calc((75cqw - 2px * (var(--board-interior) + 1)) / var(--board-interior));
   --flag-size:clamp(10px,calc(var(--tile-slot) * .37),29px);
-  --board-track:minmax(0,1.45fr) repeat(var(--board-interior),minmax(0,1fr)) minmax(0,1.45fr);
+  --board-track:12.5% repeat(var(--board-interior),minmax(0,1fr)) 12.5%;
   grid-template-columns:var(--board-track);
   grid-template-rows:var(--board-track);
 }
@@ -19,7 +19,7 @@
 .board--compact .board-watermark-name { font-size:clamp(7px,4.6cqw,16px); }
 
 .tile,.game-tile {
-  --tile-inset:clamp(1px,calc(var(--tile-slot) * .065),5px);
+  --tile-inset:clamp(1px,calc(var(--tile-slot) * .028),2px);
   --outer-zone:0%;
   --inner-zone:0px;
 }
@@ -27,30 +27,71 @@
 :is(.tile,.game-tile).is-owned { --outer-zone:34%; }
 :is(.tile,.game-tile).has-flag { --inner-zone:calc(var(--flag-size) * .5); }
 
+.tile-postcard {
+  position:absolute; inset:0; z-index:0; overflow:hidden; border-radius:inherit;
+  container-type:size; pointer-events:none; background:color-mix(in oklab,var(--tile-accent) 28%,#201916);
+}
+.tile-postcard::before {
+  content:''; position:absolute; left:50%; top:50%; translate:-50% -50%;
+  width:max(100cqw,100cqh); aspect-ratio:1;
+  background:url('/art/gorakhpur-postcards.jpg') var(--postcard-position) / 400% 200% no-repeat;
+  opacity:.77;
+}
+.tile-postcard::after {
+  content:''; position:absolute; inset:0; background:radial-gradient(ellipse at center,#140f0cbf,#1a120e33 85%);
+  box-shadow:inset 0 1px color-mix(in oklab,var(--tile-accent) 50%,transparent);
+}
+:is(.tile,.game-tile):has(.tile-postcard) .tile-name { text-shadow:0 1px 2px #100b09; }
+
 .tile-face {
-  position:absolute; inset:var(--tile-inset); z-index:3; overflow:hidden;
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(1px,calc(var(--tile-slot) * .03),4px);
+  position:absolute; inset:var(--tile-inset); z-index:3; overflow:hidden; container-type:size;
 }
 .edge-top>.tile-face { top:calc(var(--outer-zone) + var(--tile-inset)); bottom:calc(var(--inner-zone) + var(--tile-inset)); }
 .edge-bottom>.tile-face { bottom:calc(var(--outer-zone) + var(--tile-inset)); top:calc(var(--inner-zone) + var(--tile-inset)); }
 .edge-left>.tile-face { left:calc(var(--outer-zone) + var(--tile-inset)); right:calc(var(--inner-zone) + var(--tile-inset)); }
 .edge-right>.tile-face { right:calc(var(--outer-zone) + var(--tile-inset)); left:calc(var(--inner-zone) + var(--tile-inset)); }
-:is(.edge-left,.edge-right)>.tile-face { flex-direction:row; }
+.tile-copy {
+  --copy-width:100cqw;
+  --copy-height:100cqh;
+  --icon-size:clamp(8px,min(var(--copy-width) * .58,var(--copy-height) * .43),38px);
+  --label-height:calc(var(--copy-height) - var(--icon-size) - 1px);
+  position:absolute; top:50%; left:50%; width:var(--copy-width); height:var(--copy-height);
+  transform:translate(-50%,-50%) rotate(var(--copy-turn,0deg));
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+}
+:is(.edge-left,.edge-right) .tile-copy { --copy-width:100cqh; --copy-height:100cqw; }
+.edge-left .tile-copy { --copy-turn:90deg; }
+.edge-right .tile-copy { --copy-turn:-90deg; }
+.tile-property .tile-copy { --label-height:var(--copy-height); }
+.tile-card:is(.edge-top,.edge-left,.edge-right) .tile-copy { --icon-size:clamp(10px,min(var(--copy-width) * .64,var(--copy-height) * .56),54px); }
+.tile-card.edge-top .tile-copy { flex-direction:column-reverse; }
 
-:is(.tile,.game-tile) .tile-face .tile-name {
-  --fit-font:calc((var(--tile-slot) - 2 * var(--tile-inset)) / max(1,var(--label-chars) * .63));
-  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
-  position:static; align-content:center; min-width:0; min-height:0; max-width:100%; max-height:100%;
-  margin:0; transform:none; text-align:center; overflow-wrap:anywhere; text-wrap:balance;
-  font-size:clamp(6px,min(var(--fit-font),var(--tile-slot) * .245),16px); line-height:1.02;
+:is(.tile,.game-tile) .tile-copy .tile-name {
+  --fit-width:calc(var(--copy-width) / max(1,var(--label-chars) * .47));
+  --fit-height:calc(var(--label-height) / max(1,var(--label-lines)));
+  display:grid; width:100%; margin:0; text-align:center; overflow:hidden;
+  writing-mode:horizontal-tb; transform:none;
+  font-family:'Roboto Condensed','Arial Narrow','DM Sans',sans-serif;
+  font-size:clamp(6px,min(var(--fit-width),var(--fit-height),var(--copy-width) * .36),19px); line-height:1.01;
 }
-:is(.tile,.game-tile).edge-right:not(.tile-card) .tile-name { transform:rotate(180deg); }
-.tile-face .tile-icon { flex:none; }
-:is(.tile,.game-tile) .tile-face .tile-icon>svg {
-  width:clamp(7px,calc(var(--tile-slot) * .36),34px); height:auto;
+.tile-name>span { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tile-copy .tile-icon { flex:none; }
+:is(.tile,.game-tile) .tile-copy .tile-icon>svg { width:var(--icon-size); height:auto; }
+.tile-copy .tile-icon .deck-emblem { width:var(--icon-size); }
+.tile-rebate .tile-icon { color:#9ce1ab; }
+.tile-rebate>.tile-price { color:#b6f3ba; }
+
+:is(.tile,.game-tile).corner.tile-start {
+  background:radial-gradient(ellipse at 50% 22%,#6e533f,#30251f 72%);
+  box-shadow:inset 0 0 0 1px #c8a78254,inset 0 2px #f5d7b22b;
 }
-:is(.tile,.game-tile).corner .tile-face { gap:clamp(2px,calc(var(--tile-slot) * .07),8px); }
-:is(.tile,.game-tile).corner .tile-face .tile-icon>svg { width:clamp(11px,calc(var(--tile-slot) * .52),43px); }
+.tile-start .tile-copy { --label-height:calc(var(--copy-height) * .34); gap:3px; }
+.tile-start .tile-icon {
+  width:clamp(18px,calc(100cqw * .49),46px); aspect-ratio:1; border-radius:50%;
+  background:#dec19a; color:#332418; box-shadow:inset 0 1px #fff9,0 2px 9px #160f0abf;
+}
+:is(.tile,.game-tile).tile-start .tile-copy .tile-icon>svg { width:59%; }
+:is(.tile,.game-tile).tile-start .tile-copy .tile-name { color:#f6dab3; text-transform:uppercase; letter-spacing:.065em; font-weight:850; }
 
 :is(.tile,.game-tile)>.tile-price {
   position:absolute; z-index:2; margin:0; order:0; padding:clamp(1px,calc(var(--tile-slot) * .045),4px);
@@ -59,8 +100,8 @@
 }
 .edge-top>.tile-price { top:var(--tile-inset); left:50%; translate:-50% 0; }
 .edge-bottom>.tile-price { bottom:var(--tile-inset); left:50%; translate:-50% 0; }
-.edge-left>.tile-price { left:var(--tile-inset); top:50%; translate:0 -50%; }
-.edge-right>.tile-price { right:var(--tile-inset); top:50%; translate:0 -50%; }
+.edge-left>.tile-price { left:var(--tile-inset); top:50%; translate:0 -50%; transform:none; }
+.edge-right>.tile-price { right:var(--tile-inset); top:50%; translate:0 -50%; transform:rotate(180deg); }
 
 :is(.tile,.game-tile)>.flag-badge { width:var(--flag-size); height:var(--flag-size); }
 .edge-top>.flag-badge { bottom:calc(var(--flag-size) * -.5); }
@@ -68,20 +109,8 @@
 .edge-left>.flag-badge { right:calc(var(--flag-size) * -.5); }
 .edge-right>.flag-badge { left:calc(var(--flag-size) * -.5); }
 
-.tile-icon .deck-emblem { width:clamp(12px,calc(var(--tile-slot) * .64),58px); }
-.tile-card.edge-top .tile-face { flex-direction:column-reverse; }
-.tile-card:is(.edge-left,.edge-right)>.tile-face { inset:0; }
-:is(.tile,.game-tile).tile-card:is(.edge-left,.edge-right) .tile-face :is(.tile-name,.tile-icon) {
-  position:absolute; top:50%; transform:translate(-50%,-50%) rotate(var(--deck-rotation));
-}
-:is(.tile,.game-tile).tile-card:is(.edge-left,.edge-right) .tile-face .tile-name {
-  left:var(--deck-label); max-width:calc(var(--tile-slot) * .9); writing-mode:horizontal-tb;
-  font-size:clamp(6px,calc(var(--tile-slot) * .21),16px);
-}
-.tile-card:is(.edge-left,.edge-right) .tile-face .tile-icon { left:var(--deck-art); }
 .board-token { width:clamp(16px,calc(var(--tile-slot) * .49),38px); height:clamp(16px,calc(var(--tile-slot) * .49),38px); }
-.board--compact :is(.tile-face .tile-name,.tile-price,.flag-badge) { display:none; }
-.board--compact .tile-icon { position:static; transform:none; }
+.board--compact .tile-copy .tile-name,.board--compact .tile-price,.board--compact .flag-badge { display:none; }
 
 @media(max-width:600px) {
   .game-center { grid-template-rows:minmax(44px,16cqw) minmax(48px,auto) clamp(28px,8cqw,60px); }

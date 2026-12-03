@@ -92,6 +92,10 @@ function land(next: GameState, player: Player, diceTotal: number, specialRent = 
       if (rent) charge(next, player, rent, owner.id, `in rent to ${owner.name}`, false);
     }
   } else if (space.type === 'tax') charge(next, player, space.amount, null, 'in tax', true);
+  else if (space.type === 'rebate') {
+    player.cash += space.amount;
+    next.log.push(`${player.name} received a $${space.amount} rebate.`);
+  }
   else if (space.type === 'go-to-jail') sendToJail(next, player);
   else if (space.type === 'parking' && next.settings.vacationCash) { player.cash += next.vacationPot; next.log.push(`${player.name} collected $${next.vacationPot} from Vacation.`); next.vacationPot = 0; }
   else if (space.type === 'card') { next.pendingDeck = space.deckId; next.phase = 'card'; }

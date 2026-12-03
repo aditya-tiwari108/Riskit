@@ -1,11 +1,13 @@
 export type ColorSet = { id: string; name: string; color: string; houseCost: number };
+export const transportModes = ['air', 'rail', 'bus'] as const;
+export type TransportMode = typeof transportModes[number];
 
 export type Space = (
   | { id: string; type: 'start' | 'jail' | 'parking' | 'go-to-jail'; name: string }
   | { id: string; type: 'property'; name: string; setId: string; price: number; rent: [number, number, number, number, number, number] }
-  | { id: string; type: 'station'; name: string; price: number; rents?: number[] }
+  | { id: string; type: 'station'; name: string; price: number; rents?: number[]; mode?: TransportMode }
   | { id: string; type: 'utility'; name: string; price: number; multipliers?: [number, number] }
-  | { id: string; type: 'tax'; name: string; amount: number }
+  | { id: string; type: 'tax' | 'rebate'; name: string; amount: number }
   | { id: string; type: 'card'; name: string; deckId: string }
 ) & { flag?: string; tileColor?: string };
 
@@ -24,7 +26,7 @@ export type BoardMap = {
   version: 1;
   name: string;
   description: string;
-  theme: { board: string; accent: string };
+  theme: { board: string; accent: string; tileArt?: 'gorakhpur-postcards' };
   startCash: number;
   salary: number;
   spaces: Space[];

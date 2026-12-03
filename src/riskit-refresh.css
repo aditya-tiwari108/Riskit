@@ -102,16 +102,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   box-shadow: inset 0 1px #fff2, 0 2px 5px #0005;
 }
 .tile-icon .deck-emblem svg { width: 66%; height: 66%; }
-.tile-card:is(.edge-left,.edge-right) { --deck-label:22%; --deck-art:67%; --deck-rotation:90deg; }
-.tile-card.edge-right { --deck-label:78%; --deck-art:33%; --deck-rotation:-90deg; }
-.tile-card:is(.edge-left,.edge-right) :is(.tile-name,.tile-icon) {
-  position:absolute; top:50%; margin:0; transform:translate(-50%,-50%) rotate(var(--deck-rotation));
-}
-.tile-card:is(.edge-left,.edge-right) .tile-name {
-  left:var(--deck-label); writing-mode:horizontal-tb; width:max-content; max-width:8cqw; max-height:none;
-  font-size:clamp(7px,1.45cqw,16px); text-align:center;
-}
-.tile-card:is(.edge-left,.edge-right) .tile-icon { left:var(--deck-art); }
 .tile-card:has(.deck-surprise) .tile-name { color:#ffc1d9; }
 .tile-card:has(.deck-treasure) .tile-name { color:#ffda9a; }
 .deck-question {

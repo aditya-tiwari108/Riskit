@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Copy, House, Hotel, Plus, RefreshCw, Volume2, VolumeX, X } from 'lucide-react';
 import { invitation, roomRequest, supabase, type RoomView } from './client/online';
-import { TileFace } from './TileFace';
-import { FlagBackdrop, FlagBadge } from './FlagBadge';
+import { TileBackdrop, TileFace, tilePrice } from './TileFace';
+import { FlagBadge } from './FlagBadge';
 import { Board } from './Board';
 import { LobbySettings } from './LobbySettings';
 import { RoomChat } from './RoomChat';
@@ -496,15 +496,16 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     </div>}
     {game && <div className="game-layout"><div className="room-left">{sharePanel}<RoomChat room={room} send={sendMessage} controls={roomControls} /></div><div className="board-column"><div className="game-board" style={boardStyle(room.map)}>{room.map.spaces.map((item, index) => {
       const set = item.type === 'property' ? room.map.sets.find((group) => group.id === item.setId) : undefined;
+      const price = tilePrice(item);
       const occupants = game.players.filter((player) => !player.bankrupt && (visualPositions[player.id] ?? player.position) === index);
       const ownerId = game.holdings[item.id]?.owner; const ownerIndex = game.players.findIndex((player) => player.id === ownerId);
       const owner = ownerIndex >= 0 ? game.players[ownerIndex] : null; const buildings = game.holdings[item.id]?.buildings ?? 0;
       const style = { ...tilePosition(index, side), '--tile-accent': item.tileColor ?? set?.color ?? '#686185', '--owner-color': owner ? playerColor(owner.id) : undefined } as React.CSSProperties;
-      return <button key={item.id} data-tile-index={index} className={`game-tile tile-${item.type} ${item.tileColor ? 'custom-tile-color' : ''} ${tileEdge(index, side)} ${'price' in item ? 'has-price' : ''} ${item.flag ? 'has-flag' : ''} ${inspection?.index === index ? 'selected' : ''} ${owner ? 'is-owned' : ''} ${game.holdings[item.id]?.mortgaged ? 'is-mortgaged' : ''}`} style={style} onClick={(event) => inspect(index, event.currentTarget)} aria-haspopup="dialog" aria-expanded={inspection?.source === 'board' && inspection.index === index} title={item.name} aria-label={`${item.name}${owner ? `, owned by ${owner.name}` : ''}${buildings ? `, ${buildingLabel(buildings)}` : ''}${occupants.length ? `, players: ${occupants.map((player) => player.name).join(', ')}` : ''}`}><FlagBackdrop code={item.flag} /><span className="tile-color" style={{ background: set?.color ?? 'transparent' }} /><TileFace space={item} /><FlagBadge code={item.flag} />{'price' in item && (owner ? <span className="tile-owner-band" aria-hidden="true">
+      return <button key={item.id} data-tile-index={index} className={`game-tile tile-${item.type} ${item.tileColor ? 'custom-tile-color' : ''} ${tileEdge(index, side)} ${price ? 'has-price' : ''} ${item.flag ? 'has-flag' : ''} ${inspection?.index === index ? 'selected' : ''} ${owner ? 'is-owned' : ''} ${game.holdings[item.id]?.mortgaged ? 'is-mortgaged' : ''}`} style={style} onClick={(event) => inspect(index, event.currentTarget)} aria-haspopup="dialog" aria-expanded={inspection?.source === 'board' && inspection.index === index} title={item.name} aria-label={`${item.name}${owner ? `, owned by ${owner.name}` : ''}${buildings ? `, ${buildingLabel(buildings)}` : ''}${occupants.length ? `, players: ${occupants.map((player) => player.name).join(', ')}` : ''}`}><TileBackdrop space={item} theme={room.map.theme} /><span className="tile-color" style={{ background: set?.color ?? 'transparent' }} /><TileFace space={item} /><FlagBadge code={item.flag} />{price && (owner ? <span className="tile-owner-band" aria-hidden="true">
         {buildings > 0 && <span className={`tile-improvements${buildings === 5 ? ' hotel' : ''}`}>
           {buildings === 5 ? <Hotel strokeWidth={2.5} /> : <><House strokeWidth={2.5} /><b>×{buildings}</b></>}
         </span>}
-      </span> : <span className="tile-price">{dollars(item.price)}</span>)}</button>;
+      </span> : <span className="tile-price">{price}</span>)}</button>;
     })}{game.players.filter((player) => !player.bankrupt).map((player) => {
       const index = visualPositions[player.id] ?? player.position;
       const occupants = game.players.filter((p) => !p.bankrupt && (visualPositions[p.id] ?? p.position) === index);

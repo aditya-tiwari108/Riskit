@@ -146,6 +146,7 @@ function RentSchedule({ space, map, game, settings, owner, level, paused }: Rent
 
 function SpaceNote({ space, map, settings }: { space: Space; map: BoardMap; settings: GameSettings }) {
   const note = space.type === 'tax' ? `Pay ${money(space.amount)} to the bank.`
+    : space.type === 'rebate' ? `Collect ${money(space.amount)} from the bank.`
     : space.type === 'start' ? `Collect ${money(map.salary)} when you pass Start.`
     : space.type === 'card' ? `Draw a card from ${map.decks.find((deck) => deck.id === space.deckId)?.name ?? 'this deck'}.`
     : space.type === 'go-to-jail' ? 'Go directly to jail.'

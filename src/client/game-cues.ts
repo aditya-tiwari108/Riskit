@@ -24,7 +24,7 @@ export function outcomeCue(entries: string[], context: CueContext = {}): Sound |
   if (matches(/ declined .+'s trade\.$| cancelled the trade with .+\.$|^The trade expired:/)) return 'tradeDecline';
   if (matches(/ offered a trade to .+\.$/)) return context.tradeInvolvesSeat ? 'tradeOffer' : 'tradeOfferOther';
   if (context.auctionStarted || matches(/ bid \$\d+\.$/)) return 'bid';
-  if (context.incomeReceived || matches(/ passed Start and collected \$[1-9]\d*\.$| collected \$[1-9]\d* from Vacation\.$/)) return 'income';
+  if (context.incomeReceived || matches(/ passed Start and collected \$[1-9]\d*\.$| collected \$[1-9]\d* from Vacation\.$| received a \$[1-9]\d* rebate\.$/)) return 'income';
   if (context.turnStarted) return 'turn';
 }
 

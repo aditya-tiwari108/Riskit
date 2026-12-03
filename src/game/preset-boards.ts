@@ -18,6 +18,7 @@ function district(id: string, name: string, color: string, houseCost: number, fr
 const chance = (id: string): Space => ({ id, type: 'card', name: 'Surprise', deckId: 'chance' });
 const treasure = (id: string): Space => ({ id, type: 'card', name: 'Treasure', deckId: 'community' });
 const station = (id: string, name: string): Space => ({ id, name, type: 'station', price: 200 });
+const rebate = (id: string, name: string, amount: number): Space => ({ id, name, type: 'rebate', amount });
 const utility = (id: string, name: string): Space => ({ id, name, type: 'utility', price: 150 });
 const tax = (id: string, name: string, amount: number): Space => ({ id, name, type: 'tax', amount });
 
@@ -32,14 +33,13 @@ const credits = (id: string, reason: string, amount: number): Card => ({ id, tex
 const fee = (id: string, reason: string, amount: number): Card => ({ id, text: `${reason} Pay $${amount}.`, effect: { type: 'pay', amount } });
 const ticket = (id: string, colorSet: string, name: string): Card => ({ id, text: `A last-minute ticket takes you to ${name}.`, effect: { type: 'move-to', spaceId: `${colorSet}-1`, collectStart: true } });
 
-function decks(surprises: Card[], finds: Card[], stationRoute?: string): Deck[] {
+function decks(surprises: Card[], finds: Card[]): Deck[] {
   return [
     { id: 'chance', name: 'Surprise', cards: [
       ...surprises,
       { id: 'custody', text: 'A travel mix-up lands you in jail. Go directly there.', effect: { type: 'go-to-jail' } },
       { id: 'advance', text: 'Your itinerary is overbooked. Advance to Start.', effect: { type: 'move-to', spaceId: 'start', collectStart: true } },
       { id: 'repair', text: 'Safety repairs cost $30 per house and $95 per hotel.', effect: { type: 'repairs', house: 30, hotel: 95 } },
-      ...(stationRoute ? [{ id: 'next-express', text: stationRoute, effect: { type: 'move-nearest' as const, target: 'station' as const, specialRent: true } }] : []),
     ] },
     { id: 'community', name: 'Treasure', cards: [
       ...finds,
@@ -50,66 +50,73 @@ function decks(surprises: Card[], finds: Card[], stationRoute?: string): Deck[] 
   ];
 }
 
-function board(name: string, description: string, theme: BoardMap['theme'], salary: number, sides: [BoardSide, BoardSide, BoardSide, BoardSide], cardDecks: Deck[]): BoardMap {
-  const sets = sides.flatMap((side) => side.flatMap((segment) => 'set' in segment ? [segment.set] : []));
+function board(name: string, description: string, theme: BoardMap['theme'], salary: number, sides: [BoardSide, BoardSide, BoardSide, BoardSide], cardDecks: Deck[], startCash = 1500): BoardMap {
+  const groups = sides.flatMap((side) => side.flatMap((segment) => 'set' in segment ? [segment.set] : []));
+  const sets = [...new Map(groups.map((group) => [group.id, group])).values()];
   const spaces = sides.flatMap((side, index) => [corners[index], ...side.flatMap((segment) => 'set' in segment ? segment.properties : [segment])]);
-  return { version: 1, name, description, theme, startCash: 1500, salary, spaces, sets, decks: cardDecks };
+  return { version: 1, name, description, theme, startCash, salary, spaces, sets, decks: cardDecks };
 }
 
-export const globalExchange = board(
-  'Global Exchange', 'An extended world tour with 48 spaces, ten property sets and three utilities.',
-  { board: '#141d23', accent: '#edb878' }, 200,
-  [
-    [district('iberia', 'Iberia', '#a46b53', 50, 60, [['Porto', 'PT'], ['Bilbao', 'ES'], ['Valencia', 'ES']]), treasure('find-1'), station('atlantic-air', 'Atlantic Air'),
-      district('atlantic', 'Atlantic Cities', '#5e9da4', 60, 100, [['Casablanca', 'MA'], ['Dakar', 'SN'], ['Accra', 'GH']]), tax('entry-fee', 'Entry Duty', 130),
-      district('islands', 'Atlantic Islands', '#c09b5b', 80, 140, [['Funchal', 'PT'], ['Las Palmas', 'ES']])],
-    [district('adriatic', 'Adriatic Coast', '#d17f94', 100, 150, [['Split', 'HR'], ['Kotor', 'ME'], ['Trieste', 'IT']]), utility('electric', 'Coastal Power'), chance('risk-1'),
-      district('baltic', 'Baltic Cities', '#9186d3', 100, 170, [['Gdańsk', 'PL'], ['Riga', 'LV'], ['Tallinn', 'EE']]), station('baltic-air', 'Baltic Air'), treasure('find-2'), utility('gas', 'Tidal Energy')],
-    [district('andes', 'Andean Cities', '#c07365', 130, 210, [['Quito', 'EC'], ['Arequipa', 'PE'], ['La Paz', 'BO']]), station('andes-air', 'Andes Air'), chance('risk-2'),
-      district('southern', 'Southern Capitals', '#c3aa57', 140, 230, [['Santiago', 'CL'], ['Montevideo', 'UY'], ['Buenos Aires', 'AR']]), treasure('find-3'),
-      district('cape', 'Southern Coast', '#63aa86', 150, 270, [['Maputo', 'MZ'], ['Cape Town', 'ZA']])],
-    [district('straits', 'Eastern Mediterranean', '#74ad82', 170, 280, [['İzmir', 'TR'], ['Thessaloniki', 'GR'], ['Limassol', 'CY']]), tax('departure-fee', 'Departure Tax', 110), chance('risk-3'), station('pacific-air', 'Pacific Air'),
-      district('pacific', 'Pacific Harbors', '#6f91cc', 190, 330, [['Wellington', 'NZ'], ['Honolulu', 'US'], ['Yokohama', 'JP']]), treasure('find-4'), utility('water', 'Tidal Waterworks')],
-  ], decks([ticket('visit', 'andes', 'Quito'), fee('bag', 'Your case is overweight.', 65)], [credits('grant', 'Your tour guide wins an award.', 90), credits('rebate', 'Your air pass earns a rebate.', 120)], 'Change flights at the next station. If owned, pay twice the station rent.'),
-);
+function route(group: Group, stops: Record<number, Space>): BoardSide {
+  const properties = [...group.properties];
+  return Array.from({ length: properties.length + Object.keys(stops).length }, (_, index) =>
+    stops[index] ?? { set: group.set, properties: [properties.shift()!] });
+}
 
-export const districtSiege = board(
-  'District Siege', 'Six properties on each side form one neighborhood. Completing a set takes careful trading.',
-  { board: '#21191a', accent: '#db9b83' }, 210,
+export const fourFrontiers = board(
+  'Four Frontiers', 'Every edge is one country-sized set. Travel stops, utilities, and draws break up the cities.',
+  { board: '#1f1a20', accent: '#da9b82' }, 200,
   [
-    [district('harbor', 'Old Harbor', '#cf7968', 55, 60, ['Anchor Quay', 'Sail Loft', 'Ropewalk', 'Pilot Pier', 'Customs Row', 'Clock Dock']), station('harbor-line', 'Harbor Line'), treasure('harbor-find'), tax('harbor-duty', 'Harbor Duty', 110)],
-    [district('works', 'Foundry District', '#92a783', 95, 130, ['Brick Lane', 'Iron Court', 'Copper Row', 'Glass Arcade', 'Cinder Yard', 'Foundry Square']), station('foundry-line', 'Foundry Line'), utility('electric', 'Foundry Grid'), chance('works-risk')],
-    [district('arts', 'Theater Quarter', '#c28fb9', 135, 190, ['Gallery Lane', 'Print House', 'Mask Court', 'Orchestra Row', 'Stage Door', 'Opera Square']), station('theater-line', 'Theater Line'), treasure('arts-find'), chance('arts-risk')],
-    [district('heights', 'Garden Heights', '#7c99cd', 180, 250, ['Orchard Walk', 'Juniper Court', 'Fern Steps', 'Wisteria Row', 'Hill Pavilion', 'Glass Garden']), station('garden-line', 'Garden Line'), utility('water', 'Reservoir Works'), treasure('garden-find')],
-  ], decks([ticket('show', 'arts', 'Gallery Lane'), fee('inspection', 'A marquee fails inspection.', 100)], [credits('fair', 'The neighborhood fair pays you for a workshop.', 100), credits('green', 'Your courtyard earns a green grant.', 140)]),
-);
-
-export const fortuneCircuit = board(
-  'Fortune Circuit', 'Half the inner spaces draw a card. A crowded market is followed by long stretches of rewards, fees and detours.',
-  { board: '#1d1929', accent: '#e0b365' }, 180,
-  [
-    [district('midway', 'Midway', '#b67b53', 50, 70, ['Lantern Walk', 'Ticket Hall']), treasure('draw-1'), district('shows', 'Live Shows', '#de748e', 65, 110, ['Drum Tent', 'Spotlight Stage']), station('fair-line', 'Fairground Line'),
-      district('workshops', 'Craft Row', '#70aa8b', 85, 150, ['Print Stall', 'Ceramics Yard']), chance('risk-1')],
-    [treasure('draw-2'), chance('risk-2'), treasure('draw-3'), district('sparks', 'Spark District', '#888bdb', 100, 180, ['Neon Row', 'Beacon Plaza']),
-      chance('risk-3'), station('spark-line', 'Spark Line'), treasure('draw-4'), chance('risk-4')],
-    [chance('risk-5'), treasure('draw-5'), tax('permit-tax', 'Market Fee', 90), treasure('draw-6'), district('arcades', 'Arcades', '#cdab5e', 130, 230, ['Pinwheel Court', 'Mirror Arcade']),
-      chance('risk-6'), station('arcade-line', 'Arcade Line'), treasure('draw-7')],
-    [treasure('draw-8'), chance('risk-7'), station('sky-line', 'Sky Line'), chance('risk-8'), district('skyline', 'Skyline', '#5ca2b9', 165, 290, ['Kite Deck', 'Sky Terrace']),
-      treasure('draw-9'), tax('service-tax', 'Service Fee', 80), chance('risk-9')],
+    route(district('australia', 'Australia', '#c59e61', 55, 60, [['Adelaide', 'AU'], ['Hobart', 'AU'], ['Perth', 'AU'], ['Brisbane', 'AU'], ['Sydney', 'AU']]),
+      { 1: treasure('opal-cache'), 4: station('oceanic-air', 'Oceanic Air'), 6: chance('coastal-draw'), 7: tax('arrival-duty', 'Arrival Duty', 135) }),
+    route(district('spain', 'Spain', '#cc8677', 105, 145, [['Málaga', 'ES'], ['Granada', 'ES'], ['Bilbao', 'ES'], ['Seville', 'ES'], ['Barcelona', 'ES'], ['Madrid', 'ES']]),
+      { 2: utility('electric', 'Iberian Power'), 5: treasure('courtyard-find'), 7: station('iberian-air', 'Iberian Air') }),
+    route(district('japan', 'Japan', '#8ba884', 140, 215, [['Nara', 'JP'], ['Kobe', 'JP'], ['Sapporo', 'JP'], ['Nagoya', 'JP'], ['Kyoto', 'JP'], ['Tokyo', 'JP']]),
+      { 1: utility('water', 'Bay Water'), 4: station('pacific-air', 'Pacific Air'), 8: chance('harbor-draw') }),
+    route(district('mexico', 'Mexico', '#829ec4', 185, 300, [['Puebla', 'MX'], ['Mérida', 'MX'], ['Oaxaca', 'MX'], ['Guadalajara', 'MX'], ['Mexico City', 'MX']]),
+      { 0: treasure('handcraft-find'), 3: station('aztec-air', 'Aztec Air'), 5: chance('festival-draw'), 7: tax('departure-tax', 'Departure Tax', 80) }),
   ], decks([
-    ticket('wrong-turn', 'workshops', 'Print Stall'), fee('storm', 'A storm cancels the evening show.', 150),
-    credits('spotlight', 'You get the last contestant slot and win.', 195), fee('rush', 'An express delivery needs a courier.', 80),
-    { id: 'sponsor', text: 'Your sponsors expect a refund. Pay each other player $35.', effect: { type: 'pay-each', amount: 35 } },
-  ], [credits('draw', 'Your raffle ticket comes up first.', 145), credits('rush-hour', 'The afternoon market breaks its sales record.', 110), credits('stall', 'A neighboring stall repays a loan.', 55), ticket('view', 'skyline', 'Kite Deck')]),
+    ticket('harbor-ticket', 'japan', 'Nara'), fee('routing', 'Your luggage takes an unplanned detour.', 75),
+    { id: 'express', text: 'Catch the next connection. If it is owned, pay double station rent.', effect: { type: 'move-nearest', target: 'station', specialRent: true } },
+  ], [credits('festival', 'A festival books your travel group.', 105), credits('grant', 'Your local guide wins a prize.', 85)]),
 );
 
-export const monumentSprint = board(
-  'Monument Sprint', 'A 16-space board with eight landmarks. Each landmark is its own set, so you can build as soon as you buy.',
-  { board: '#19251f', accent: '#c7ce95' }, 100,
+export const fortuneBelt = board(
+  'Fortune Belt', 'All sixteen cities line the top and bottom. Along both sides you face twelve card draws, taxes, and a rebate.',
+  { board: '#1b1927', accent: '#e0b365' }, 180,
   [
-    [district('alhambra', 'Alhambra', '#b7755c', 90, 190, [['Alhambra', 'ES']]), treasure('find-1'), district('meteora', 'Meteora', '#7fa383', 95, 215, [['Meteora', 'GR']])],
-    [district('bagan', 'Bagan', '#d58f59', 110, 245, [['Bagan', 'MM']]), chance('risk-1'), district('angkor', 'Angkor Wat', '#a48ac5', 120, 270, [['Angkor Wat', 'KH']])],
-    [district('mont', 'Mont-Saint-Michel', '#79a0cf', 130, 305, [['Mont-Saint-Michel', 'FR']]), tax('preservation', 'Preservation Fee', 125), district('moai', 'Rapa Nui', '#ba9567', 145, 330, [['Rapa Nui', 'CL']])],
-    [district('zimbabwe', 'Great Zimbabwe', '#5ba696', 155, 360, [['Great Zimbabwe', 'ZW']]), treasure('find-2'), district('cappadocia', 'Cappadocia', '#c384a0', 170, 390, [['Cappadocia', 'TR']])],
-  ], decks([ticket('early-entry', 'alhambra', 'Alhambra'), fee('restoration', 'A restoration levy comes due.', 105)], [credits('restored', 'Your conservation plan earns a grant.', 155), credits('guide', 'A guided tour sells out.', 80)]),
+    [district('france', 'Southern France', '#b875a1', 55, 70, [['Lyon', 'FR'], ['Marseille', 'FR']]),
+      district('croatia', 'Croatia', '#8da575', 75, 105, [['Zagreb', 'HR'], ['Split', 'HR']]), station('east-air', 'Eastbound Air'),
+      district('japan', 'Kansai', '#8e91cd', 105, 150, [['Osaka', 'JP'], ['Kyoto', 'JP']]),
+      district('austria', 'Austria', '#c69358', 120, 188, [['Salzburg', 'AT'], ['Vienna', 'AT']])],
+    [tax('market-tax', 'Market Tax', 95), chance('risk-1'), treasure('find-1'), chance('risk-2'), station('turn-air', 'Crosswind Air'),
+      treasure('find-2'), chance('risk-3'), tax('service-tax', 'Service Tax', 75), treasure('find-3')],
+    [district('iceland', 'Iceland', '#6e9db3', 135, 220, [['Akureyri', 'IS'], ['Reykjavík', 'IS']]),
+      district('usa', 'Northeast US', '#ba736c', 150, 255, [['Philadelphia', 'US'], ['Boston', 'US']]), station('west-air', 'Westbound Air'),
+      district('australia', 'Australia', '#cbb063', 165, 285, [['Perth', 'AU'], ['Melbourne', 'AU']]),
+      district('canada', 'Pacific Canada', '#73ab94', 190, 345, [['Victoria', 'CA'], ['Vancouver', 'CA']])],
+    [treasure('find-4'), chance('risk-4'), rebate('travel-rebate', 'Travel Rebate', 60), chance('risk-5'), station('return-air', 'Return Air'),
+      treasure('find-5'), tax('departure-tax', 'Departure Tax', 105), chance('risk-6'), treasure('find-6')],
+  ], decks([
+    ticket('detour', 'croatia', 'Zagreb'), fee('storm', 'A storm cancels your booking.', 150), credits('broadcast', 'Your local travel show wins a prize.', 190),
+    { id: 'refund', text: 'A cancelled charter costs $35 per opponent.', effect: { type: 'pay-each', amount: 35 } },
+  ], [credits('raffle', 'Your raffle ticket comes up first.', 145), credits('bookings', 'Your weekend bookings sell out.', 110), ticket('city-break', 'canada', 'Victoria')]),
+);
+
+function monument(id: string, name: string, flag: string, color: string, price: number, houseCost: number): Group {
+  const group = district(id, name, color, houseCost, price, [[name, flag]]);
+  const rates: Property['rent'] = [.065, .22, .5, .9, 1.35, 1.9].map((rate) => Math.round(price * rate / 10) * 10) as Property['rent'];
+  group.properties[0].rent = rates;
+  return group;
+}
+
+export const landmarkStakes = board(
+  'Landmark Stakes', 'A twelve-space board with seven high-priced landmarks and a single Surprise tile. Every deed is ready to build on.',
+  { board: '#1b251e', accent: '#d0c695' }, 160,
+  [
+    [monument('alhambra', 'Alhambra', 'ES', '#b7755c', 1200, 240), chance('lucky-stop')],
+    [monument('himeji', 'Himeji Castle', 'JP', '#cd937d', 1400, 270), monument('meteora', 'Meteora', 'GR', '#7fa383', 1530, 290)],
+    [monument('cappadocia', 'Cappadocia', 'TR', '#c384a0', 1650, 320), monument('angkor', 'Angkor Wat', 'KH', '#a48ac5', 1740, 340)],
+    [monument('mont', 'Mont Saint Michel', 'FR', '#79a0cf', 1880, 380), monument('zimbabwe', 'Great Zimbabwe', 'ZW', '#5ba696', 2050, 420)],
+  ], decks([ticket('early-entry', 'alhambra', 'Alhambra'), fee('restoration', 'A restoration levy comes due.', 135), credits('conservation', 'Your conservation plan earns a grant.', 180)], []).slice(0, 1), 3000,
 );
