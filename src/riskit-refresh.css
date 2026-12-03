@@ -18,16 +18,64 @@ body{background:var(--page);color:var(--ink)}
 .home-play{background:#8751e4;color:#fff;box-shadow:0 5px 0 #58349c,0 12px 22px #0004}
 .home-play:active{transform:translateY(3px);box-shadow:0 2px 0 #58349c}
 .home-links{display:grid;grid-template-columns:repeat(2,max-content);justify-content:center;gap:8px}.home-links .outline-button{font-size:12px}.home-create{grid-column:1/-1;justify-self:center}
-.home-art{position:absolute;z-index:-1;inset:auto 50% -260px;transform:translateX(-50%);width:min(850px,110vw);height:430px;pointer-events:none;opacity:.85}
-.art-icon,.art-question{position:absolute;display:grid;place-items:center;filter:drop-shadow(0 8px 10px #0006);animation:art-drift 5s ease-in-out infinite alternate}
-.art-icon svg{width:100%;height:100%;stroke-width:2.5}
-.art-plane{left:18%;top:32%;width:45px;color:#b4d3e8;transform:rotate(-30deg)}
-.art-gift{left:30%;top:51%;width:68px;color:#e7a556;animation-delay:-2s}
-.art-zap{left:50%;top:25%;width:65px;color:#edc65c;animation-delay:-1s}
-.art-house{right:19%;top:48%;width:57px;color:#77baa8;animation-delay:-3s}
-.art-coin{right:32%;top:15%;width:45px;color:#dc9b77;animation-delay:-4s}
-.art-question{left:47%;top:56%;font:900 100px/.8 'DM Sans',sans-serif;color:#e58ca0;transform:rotate(15deg);animation-delay:-2.5s}
-@keyframes art-drift{from{translate:0 0}to{translate:0 -9px}}
+.home-artwork {
+  position:absolute; z-index:-1; inset:0; pointer-events:none;
+  background:radial-gradient(ellipse at 15% 53%,#5a426333,transparent 42%),radial-gradient(ellipse at 87% 45%,#60406e3d,transparent 42%);
+}
+.table-art {
+  position:absolute; top:clamp(70px,13vh,150px); width:clamp(160px,24vw,350px); height:clamp(260px,60vh,480px);
+  color:#e0c9f5;
+}
+.table-art-west { right:calc(50% + 218px); }
+.table-art-east { left:calc(50% + 218px); }
+.table-art::before {
+  content:''; position:absolute; inset:15% -5% 8%; border-radius:50%; rotate:-24deg;
+  border:1px solid #b793ee20; box-shadow:0 0 0 22px #bc91eb0b,0 0 0 47px #bc91eb08;
+}
+.table-art-east::before { rotate:20deg; }
+.table-prop {
+  position:absolute; display:grid; place-items:center; border-radius:12%;
+  box-shadow:inset 0 1px #fff3,0 5px 0 var(--prop-edge,#35264f),0 15px 23px #09061179;
+}
+.table-prop>svg { width:43%; height:auto; stroke-width:1.7; }
+.table-ticket {
+  width:62%; aspect-ratio:2; top:12%; left:5%; rotate:-17deg;
+  background:linear-gradient(140deg,#4b607e,#353854); border:1px dashed #9fbad170;
+  outline:3px solid #404760; outline-offset:-5px; color:#c8def5;
+}
+.table-deed {
+  width:47%; aspect-ratio:.8; top:35%; right:12%; rotate:13deg; padding:11% 6% 8%;
+  grid-template-rows:auto 5% 5%; align-content:center; gap:12%;
+  background:linear-gradient(150deg,#50736f,#303e54); border:1px solid #9cc5ac55; color:#c3e3bd; --prop-edge:#293744;
+}
+.table-deed>svg { width:59%; }
+.table-deed>span { width:78%; height:100%; background:#bbdbc84d; border-radius:10px; }
+.table-deed>span:last-child { width:59%; }
+.table-bank {
+  width:52%; aspect-ratio:1.24; top:38%; left:9%; rotate:-11deg;
+  background:linear-gradient(145deg,#65547c,#402f53); border:1px solid #ad91cb55;
+}
+.table-deck {
+  width:37%; aspect-ratio:.86; top:11%; right:14%; rotate:18deg;
+  background:linear-gradient(145deg,#745342,#613f54); border:1px solid #d6a98760; --prop-edge:#452d44;
+}
+.table-deck .deck-emblem { width:56%; aspect-ratio:1; }
+.table-chip { width:20%; aspect-ratio:1; top:66%; border-radius:50%; border:3px solid #f4d4a067; rotate:-14deg; }
+.table-chip::after { content:''; width:68%; aspect-ratio:1; border:1px dashed #fff6; border-radius:50%; }
+.table-chip-green { left:11%; background:linear-gradient(145deg,#477e77,#345352); --prop-edge:#273f4c; }
+.table-chip-gold { right:6%; background:linear-gradient(145deg,#c18455,#8d5370); --prop-edge:#55364d; }
+.table-art .table-piece { --avatar-size:clamp(36px,5vw,73px); bottom:16%; }
+.table-art-west .table-piece { right:17%; rotate:-9deg; }
+.table-art-east .table-piece { left:18%; rotate:8deg; }
+@media(max-width:900px) {
+  .table-art-west { right:calc(50% + 180px); }
+  .table-art-east { left:calc(50% + 180px); }
+}
+@media(max-width:650px) {
+  .table-art { top:auto; bottom:6%; height:230px; opacity:.62; }
+  .table-art-west { right:calc(50% + 133px); }
+  .table-art-east { left:calc(50% + 133px); }
+}
 .join-link-form{width:min(400px,100%);margin-top:18px;text-align:left}.join-link-form label{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}.join-link-form div{display:flex;gap:8px}.join-link-form input{min-width:0;flex:1;background:var(--raised);border:1px solid var(--line);border-radius:7px;color:var(--ink);padding:12px}.join-link-form .primary{min-height:42px;padding:10px 16px}
 .room-tools{display:flex;align-items:center;gap:8px}.sound-toggle{display:grid;place-items:center;width:40px;height:40px;border:0;background:none;color:var(--muted);border-radius:8px}.sound-toggle:hover{background:var(--raised);color:var(--ink)}
 .game-tile,.tile{background:linear-gradient(to right bottom,#262a4c,#2f264c);box-shadow:none;border-radius:8px}
@@ -46,6 +94,18 @@ body{background:var(--page);color:var(--ink)}
   box-shadow: inset 0 1px #fff2, 0 2px 5px #0005;
 }
 .tile-icon .deck-emblem svg { width: 66%; height: 66%; }
+.tile-card:is(.edge-left,.edge-right) { --deck-label:23%; --deck-art:66%; --deck-rotation:-90deg; }
+.tile-card.edge-right { --deck-label:77%; --deck-art:34%; --deck-rotation:90deg; }
+.tile-card:is(.edge-left,.edge-right) :is(.tile-name,.tile-icon) {
+  position:absolute; top:50%; margin:0; transform:translate(-50%,-50%) rotate(var(--deck-rotation));
+}
+.tile-card:is(.edge-left,.edge-right) .tile-name {
+  left:var(--deck-label); writing-mode:horizontal-tb; width:max-content; max-width:8cqw; max-height:none;
+  font-size:clamp(7px,1.45cqw,16px); text-align:center;
+}
+.tile-card:is(.edge-left,.edge-right) .tile-icon { left:var(--deck-art); }
+.tile-card:has(.deck-surprise) .tile-name { color:#ffc1d9; }
+.tile-card:has(.deck-treasure) .tile-name { color:#ffda9a; }
 .deck-question {
   font:900 78cqw/.9 'DM Sans',sans-serif;
   color:#ffd0de; text-shadow:0 .06em #af5177,0 .11em .1em #180d26;
@@ -64,7 +124,7 @@ body{background:var(--page);color:var(--ink)}
 .game-tile.tile-utility,.tile.tile-utility{background:radial-gradient(circle,transparent,#00bcd4 200%),#262a4c}
 .game-tile .tile-name,.tile .tile-name{font-size:clamp(9px,1.55cqw,17px);line-height:1.02}
 .game-tile .tile-price,.tile .tile-price{font-size:clamp(8px,1.15cqw,13px)}
-.tile-players{z-index:7;gap:1px;max-width:100%}.mini-token{width:clamp(21px,3.5cqw,36px);height:clamp(21px,3.5cqw,36px)}
+.tile-players{z-index:7;gap:1px;max-width:100%}
 .board-column{position:relative}
 .card-reveal{
   position:absolute; z-index:10; right:14%; bottom:16%; width:min(310px,72%);
@@ -86,8 +146,7 @@ body{background:var(--page);color:var(--ink)}
 @keyframes card-arrive{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.card-reveal{animation:none}}
 .lobby-main h1{font-size:24px;margin:0}.lobby-list{margin:16px 0}.lobby-main{padding:22px}
-@media(max-width:650px){.home-lobby{min-height:calc(100vh - 66px);padding-top:35px}.home-die{width:100px;height:100px}.home-die .die-scene{--die-size:75px}.home-lobby>input{margin-top:35px}.home-art{bottom:-260px}.home-links .outline-button{padding:10px}.mini-token{width:clamp(18px,3.5cqw,28px);height:clamp(18px,3.5cqw,28px)}}
-@media(prefers-reduced-motion:reduce){.art-icon,.art-question{animation:none}}
+@media(max-width:650px){.home-lobby{min-height:calc(100vh - 66px);padding-top:35px}.home-die{width:100px;height:100px}.home-die .die-scene{--die-size:75px}.home-lobby>input{margin-top:35px}.home-links .outline-button{padding:10px}}
 
 /* Keep the board in the center, with the conversation and deeds beside it. */
 .online-page{max-width:none;padding:10px 10px 44px}
@@ -148,11 +207,7 @@ body{background:var(--page);color:var(--ink)}
 .tile-property.edge-left .tile-name,.tile-property.edge-right .tile-name{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;margin:0;max-height:none}
 .tile-property.edge-left .tile-name{right:17%}.tile-property.edge-right .tile-name{left:17%}
 .board-token{z-index:8;align-self:center;justify-self:center;pointer-events:none;width:clamp(21px,3.5cqw,36px);height:clamp(21px,3.5cqw,36px)}
-.board-token .mini-token{
-  display:grid; place-items:center; width:100%; height:100%; animation:none; color:#231b28;
-  background:radial-gradient(circle at 32% 24%,#fff6,transparent 53%),var(--token-color);
-  font:800 clamp(10px,2cqw,18px)/1 'DM Sans',sans-serif; box-shadow:inset 0 -3px #0004,0 2px 5px #0009;
-}
+.board-token .mini-token{width:100%;height:100%;animation:none;border:0}
 .board-token .mini-token::before,.board-token .mini-token::after{content:none}
 .sidebar-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.sidebar-heading h2,.owned-panel h2{font:700 16px 'DM Sans',sans-serif;margin:0;color:var(--muted)}
 .sidebar-heading .outline-button{padding:8px 12px}.owned-list{display:grid;gap:4px;margin-top:12px}.owned-list button{display:flex;align-items:center;gap:8px;width:100%;border:0;border-radius:7px;background:transparent;color:var(--ink);padding:8px;text-align:left}.owned-list button:hover{background:#ffffff14}.owned-list .flag-badge{position:static;width:20px;height:20px;flex:none;margin:0}.owned-list small{margin-left:auto;color:var(--muted)}
@@ -228,7 +283,28 @@ body{background:var(--page);color:var(--ink)}
 }
 
 .lobby-panels .lobby-settings { grid-template-columns: minmax(0,1fr); }
-.lobby-seat .player-token,.player-row .player-token,.trade-player .player-token { color:#221926; }
+.player-avatar {
+  display:inline-grid; position:relative; flex:none; width:var(--avatar-size,35px); height:var(--avatar-size,35px); border-radius:50%;
+  background:radial-gradient(ellipse at 34% 22%,#fffc 0%,#fff3 22%,transparent 56%),
+    linear-gradient(145deg,var(--avatar-color) 35%,color-mix(in srgb,var(--avatar-color) 72%,#26142f) 83%);
+  box-shadow:inset 0 1px 2px #fff5,inset 0 -.13em .25em #190c3460,0 2px 5px #0c071a8f;
+}
+.avatar-eyes { position:absolute; inset:33% 17% auto; display:flex; justify-content:space-between; }
+.avatar-eyes i {
+  position:relative; width:43%; aspect-ratio:.87; border-radius:50%;
+  background:linear-gradient(#fffdf8 72%,#e8dafa); box-shadow:0 1px 2px #180d3159;
+}
+.avatar-eyes i::before {
+  content:''; position:absolute; top:51%; left:var(--avatar-look,50%); width:60%; aspect-ratio:1; translate:-50% -50%;
+  border-radius:50%; background:radial-gradient(circle at 34% 27%,#fff 0 12%,#211729 21%);
+}
+.player-avatar[data-gaze="left"] { --avatar-look:35%; }
+.player-avatar[data-gaze="right"] { --avatar-look:65%; }
+.avatar-smile {
+  position:absolute; left:42%; bottom:16%; width:16%; height:9%; border-radius:0 0 75% 75%;
+  border-bottom:clamp(1px,.11em,2px) solid #251437a0;
+}
+.table-art .table-piece { position:absolute; }
 .appearance-picker {
   min-height:min(calc(100dvh - 20px),650px);
   display:grid; place-items:center; padding:clamp(18px,4vw,48px) clamp(14px,3vw,32px);
@@ -240,7 +316,8 @@ body{background:var(--page);color:var(--ink)}
 .appearance-options { padding:0; border:0; margin:0 auto; width:min(100%,264px); display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(10px,2vw,18px); }
 .appearance-options label { position:relative; min-width:0; cursor:pointer; }
 .appearance-options input { position:absolute; opacity:0; width:1px; height:1px; }
-.appearance-swatch { display:grid; place-items:center; color:#261b29; width:100%; aspect-ratio:1; border-radius:50%; background:var(--piece); box-shadow:inset 0 -3px #0003; font:800 22px/1 'DM Sans',sans-serif; }
+.appearance-swatch { display:grid; place-items:center; width:100%; aspect-ratio:1; border-radius:50%; background:var(--piece); box-shadow:inset 0 -3px #0003; }
+.appearance-swatch .player-avatar { width:100%; height:100%; }
 .appearance-options input:checked + .appearance-swatch { outline:2px solid #fff; outline-offset:3px; box-shadow:inset 0 -3px #0003,0 0 20px color-mix(in srgb,var(--piece) 44%,transparent); }
 .appearance-options input:focus-visible + .appearance-swatch { outline:3px solid #d3b6ff; outline-offset:3px; }
 .appearance-options input:disabled + .appearance-swatch { opacity:.33; cursor:default; }
@@ -250,3 +327,74 @@ body{background:var(--page);color:var(--ink)}
 @media (max-width:720px) {
   .appearance-picker { min-height:330px; }
 }
+
+.game-tile[aria-expanded="true"],.lobby-board .tile[aria-expanded="true"],.owned-list button[aria-expanded="true"] {
+  anchor-name:--open-deed-origin;
+}
+.owned-list button[aria-expanded="true"] { background:#ffffff16; box-shadow:inset 2px 0 var(--accent); }
+.deed-popover {
+  --deed-width:min(312px,calc(100vw - 20px));
+  --deed-height:min(470px,calc(100dvh - 24px));
+  position:fixed; inset:0; margin:auto; width:var(--deed-width); max-height:var(--deed-height);
+  anchor-name:none; position-anchor:--open-deed-origin;
+  overflow:auto; overscroll-behavior:contain; padding:0; border:1px solid #665878;
+  border-radius:12px; color:#faf6ff;
+  background:linear-gradient(146deg,color-mix(in srgb,var(--deed-accent) 19%,#272139),#242034 54%,#211a30);
+  box-shadow:0 14px 44px #0a061ac9,0 2px 6px #0805118a;
+}
+.deed-popover:popover-open { animation:deed-open 130ms ease-out both; }
+@keyframes deed-open { from { opacity:0; translate:0 4px; } to { opacity:1; translate:0 0; } }
+.deed-heading {
+  display:flex; align-items:center; gap:10px; padding:11px 13px;
+  border-top:3px solid var(--deed-accent); border-bottom:1px solid #ffffff17;
+}
+.deed-heading h2 { margin:0; font:750 20px/1.15 'DM Sans',sans-serif; letter-spacing:-.025em; overflow-wrap:anywhere; }
+.deed-heading h2:focus { outline:none; }
+.deed-heading>.flag-badge { position:static; margin:0; transform:none; width:26px; height:26px; flex:none; }
+.deed-heading>:is(svg,.deck-emblem) { width:24px; height:24px; flex:none; color:var(--deed-accent); }
+.deed-dismiss {
+  margin-left:auto; flex:none; width:30px; height:30px; display:grid; place-items:center;
+  border:0; border-radius:6px; color:#eee3fa; background:#16112273;
+}
+.deed-dismiss:hover { background:#161122db; }
+.deed-rents { margin:9px 10px; font-size:13px; font-variant-numeric:tabular-nums; }
+.deed-rents>div { display:flex; justify-content:space-between; gap:9px; padding:6px 9px; border-radius:4px; color:#e3d9ee; }
+.deed-rents>div:nth-child(even) { background:#ffffff06; }
+.deed-rents .current-rent { background:color-mix(in srgb,var(--deed-accent) 22%,#2b253b); box-shadow:inset 2px 0 var(--deed-accent); color:#fff; }
+.deed-rents dd,.deed-facts dd { margin:0; font-weight:700; }
+.deed-management { display:grid; gap:7px; margin:0 13px 11px; }
+.deed-controls { display:flex; flex-wrap:wrap; gap:6px; }
+.deed-controls:empty { display:none; }
+.deed-controls button { min-height:33px; padding:5px 8px; font-size:11px; display:inline-flex; align-items:center; gap:5px; }
+.deed-secondary button { border-color:#ffffff26; background:#191429; }
+.deed-note,.deed-space-note { margin:0; font-size:12px; line-height:1.35; color:#d9cce7; }
+.deed-error { color:#ffc5c9; }
+.deed-popover>.deed-note,.deed-space-note { margin:10px 13px 13px; }
+.deed-footer { display:grid; gap:10px; padding:11px 13px 13px; border-top:1px solid #ffffff1e; background:#0002; }
+.deed-owner { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:#e2d4ed; }
+.deed-owner strong { display:flex; align-items:center; gap:6px; color:#fff; overflow-wrap:anywhere; }
+.deed-owner .player-avatar { --avatar-size:19px; }
+.deed-facts { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:0; }
+.deed-facts dt { display:flex; align-items:center; gap:4px; margin-bottom:3px; font-size:11px; color:#d6c5e7; }
+.deed-facts dd { font-size:14px; }
+@supports (top:anchor(top)) {
+  @media(min-width:721px) {
+    .deed-popover {
+      inset:auto; margin:0;
+      left:clamp(10px,calc(anchor(left) - var(--deed-width) - 10px),calc(100vw - var(--deed-width) - 10px));
+      top:clamp(10px,calc(anchor(center) - 190px),calc(100dvh - var(--deed-height) - 10px));
+    }
+    .deed-popover[data-placement="right"] { left:clamp(10px,calc(anchor(right) + 10px),calc(100vw - var(--deed-width) - 10px)); }
+    .deed-popover:is([data-placement="top"],[data-placement="bottom"]) {
+      left:clamp(10px,calc(anchor(center) - var(--deed-width) / 2),calc(100vw - var(--deed-width) - 10px));
+    }
+    .deed-popover[data-placement="top"] {
+      top:auto; bottom:clamp(10px,calc(100dvh - anchor(top) + 10px),calc(100dvh - var(--deed-height) - 10px));
+    }
+    .deed-popover[data-placement="bottom"] { top:clamp(10px,calc(anchor(bottom) + 10px),calc(100dvh - var(--deed-height) - 10px)); }
+  }
+}
+@media(max-width:720px) {
+  .deed-popover { inset:auto 10px 10px; margin:0 auto; max-height:68dvh; }
+}
+@media(prefers-reduced-motion:reduce) { .deed-popover:popover-open { animation:none; } }

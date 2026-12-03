@@ -1,0 +1,155 @@
+import { useId, useLayoutEffect, useRef } from 'react';
+import { ArrowDown, ArrowUp, Hotel, House, Landmark, LockKeyhole, UnlockKeyhole, X } from 'lucide-react';
+import { FlagBadge } from './FlagBadge';
+import { PlayerAvatar } from './PlayerAvatar';
+import { TileIcon } from './TileIcon';
+import type { RoomView } from './client/online';
+import { buildingChangeError, mortgageError, mortgageValue, ownsSet, unmortgageCost } from './game/economy';
+import type { BoardMap, GameSettings, Space } from './game/types';
+
+export type Inspection = { index: number; source: 'board' | 'list'; anchor: HTMLButtonElement };
+type Game = NonNullable<RoomView['state']>;
+type Props = {
+  inspection: Inspection;
+  map: BoardMap;
+  settings: GameSettings;
+  game: Game | null;
+  seatId?: string;
+  busy: boolean;
+  error: string;
+  playerColor: (id?: string) => string;
+  onAction: (command: Record<string, unknown>) => void;
+  onClose: () => void;
+};
+
+const money = (amount: number) => `$${amount.toLocaleString()}`;
+export const buildingLabel = (level: number) => level === 5 ? 'Hotel' : level === 1 ? '1 house' : `${level} houses`;
+
+function placement({ source, index }: Inspection) {
+  if (source === 'list') return 'left';
+  if (index <= 10) return 'bottom';
+  if (index < 20) return 'left';
+  if (index <= 30) return 'top';
+  return 'right';
+}
+
+export function PropertyPopover({ inspection, map, settings, game, seatId, busy, error, playerColor, onAction, onClose }: Props) {
+  const popup = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const titleId = useId();
+  const space = map.spaces[inspection.index];
+  const ownable = 'price' in space;
+  const holding = game?.holdings[space.id];
+  const owner = game?.players.find((player) => player.id === holding?.owner);
+  const me = game?.players.find((player) => player.id === seatId);
+  const set = space.type === 'property' ? map.sets.find((group) => group.id === space.setId) : undefined;
+  const level = holding?.buildings ?? 0;
+  const mortgaged = Boolean(holding?.mortgaged);
+  const rentPaused = mortgaged || Boolean(owner?.inJail && settings.noRentInJail);
+  const canManage = Boolean(game && me && owner?.id === seatId && !me.bankrupt &&
+    (['roll', 'buy', 'end'].includes(game.phase) || (game.phase === 'debt' && game.debt?.playerId === seatId)));
+  const canBuild = canManage && space.type === 'property' && game && me;
+  const buildError = canBuild ? buildingChangeError(map, settings, game.holdings, me.id, space.id, 1, me.cash) : null;
+  const sellError = canBuild ? buildingChangeError(map, settings, game.holdings, me.id, space.id, -1, me.cash) : null;
+  const canSellSet = canBuild && ownsSet(map, game.holdings, me.id, space.setId) &&
+    map.spaces.some((item) => item.type === 'property' && item.setId === space.setId && game.holdings[item.id]?.buildings > 0);
+  const mortgageProblem = canManage && settings.mortgage && game && me
+    ? mortgageError(map, settings, game.holdings, me.id, space.id, !mortgaged, me.cash) : null;
+
+  useLayoutEffect(() => {
+    const panel = popup.current;
+    if (!panel) return;
+    panel.showPopover({ source: inspection.anchor });
+    heading.current?.focus({ preventScroll: true });
+  }, [inspection.anchor]);
+
+  return <div ref={popup} role="dialog" aria-labelledby={titleId} popover="auto"
+    className="deed-popover" data-placement={placement(inspection)}
+    style={{ '--deed-accent': space.tileColor ?? set?.color ?? '#a99bd5' } as React.CSSProperties}
+    onToggle={(event) => { if (event.newState === 'closed') onClose(); }}>
+    <header className="deed-heading">
+      {space.flag ? <FlagBadge code={space.flag} /> : <TileIcon space={space} />}
+      <h2 id={titleId} ref={heading} tabIndex={-1}>{space.name}</h2>
+      <button className="deed-dismiss" aria-label="Close property card" onClick={() => popup.current?.hidePopover()}><X size={17} /></button>
+    </header>
+    {ownable ? <>
+      <RentSchedule space={space} map={map} game={game} settings={settings} owner={owner?.id} level={level} paused={rentPaused} />
+      {rentPaused && <p className="deed-note">{mortgaged ? 'Rent paused while mortgaged.' : 'Rent paused while the owner is in jail.'}</p>}
+      {canManage && (
+        <div className="deed-management">
+          {canBuild && <div className="deed-controls">
+            <button className="primary" disabled={busy || Boolean(buildError)} title={buildError ?? undefined}
+              onClick={() => onAction({ type: 'building', spaceId: space.id, delta: 1 })}><ArrowUp size={16} /> {level === 4 ? 'Build hotel' : 'Build house'}</button>
+            <button className="outline-button" disabled={busy || Boolean(sellError)} title={sellError ?? undefined}
+              onClick={() => onAction({ type: 'building', spaceId: space.id, delta: -1 })}><ArrowDown size={16} /> Sell building</button>
+          </div>}
+          {canBuild && buildError && <p className="deed-note">{buildError}</p>}
+          <div className="deed-controls deed-secondary">
+            {canSellSet && <button className="outline-button" disabled={busy} onClick={() => onAction({ type: 'sell-set', setId: space.setId })}>Sell all in set</button>}
+            {settings.mortgage && <button className="outline-button" disabled={busy || Boolean(mortgageProblem)} title={mortgageProblem ?? undefined}
+              onClick={() => onAction({ type: 'mortgage', spaceId: space.id, mortgage: !mortgaged })}>
+              {mortgaged ? <UnlockKeyhole size={15} /> : <LockKeyhole size={15} />}
+              {mortgaged ? 'Unmortgage' : 'Mortgage'} {money(mortgaged ? unmortgageCost(space.price) : mortgageValue(space.price))}
+            </button>}
+          </div>
+          {error && <p className="deed-note deed-error" role="status">{error}</p>}
+        </div>
+      )}
+      <footer className="deed-footer">
+        <div className="deed-owner"><span>Owner</span><strong>{owner && <PlayerAvatar color={playerColor(owner.id)} />}{owner?.name ?? 'Unowned'}</strong></div>
+        <dl className="deed-facts">
+          <div><dt><Landmark size={14} /> Price</dt><dd>{money(space.price)}</dd></div>
+          {set && <>
+            <div><dt><House size={14} /> House</dt><dd>{money(set.houseCost)}</dd></div>
+            <div><dt><Hotel size={14} /> Hotel</dt><dd>{money(set.houseCost)}</dd></div>
+          </>}
+        </dl>
+      </footer>
+    </> : <SpaceNote space={space} map={map} settings={settings} />}
+  </div>;
+}
+
+type RentProps = {
+  space: Extract<Space, { price: number }>; map: BoardMap; game: Game | null;
+  settings: GameSettings; owner?: string; level: number; paused: boolean;
+};
+
+function RentSchedule({ space, map, game, settings, owner, level, paused }: RentProps) {
+  let active: number;
+  let rows: { label: string; rate: string }[];
+  if (space.type === 'property') {
+    const fullSet = Boolean(owner && game && settings.doubleSetRent && ownsSet(map, game.holdings, owner, space.setId));
+    active = level;
+    rows = space.rent.map((rent, index) => ({
+      label: index ? buildingLabel(index) : fullSet ? 'Full set rent' : 'Base rent',
+      rate: money(!index && fullSet ? rent * 2 : rent),
+    }));
+  } else {
+    const spaces = map.spaces.filter((item) => item.type === space.type);
+    const count = owner ? spaces.filter((item) => game?.holdings[item.id]?.owner === owner).length : 0;
+    if (space.type === 'station') {
+      active = count - 1;
+      rows = spaces.map((_, index) => ({ label: `${index + 1} station${index ? 's' : ''}`, rate: money(space.rents?.[index] ?? 25 * 2 ** index) }));
+    } else {
+      active = Math.min(count, 2) - 1;
+      const [one, two] = space.multipliers ?? [4, 10];
+      rows = [{ label: '1 utility', rate: `${one}× roll` }, { label: '2+ utilities', rate: `${two}× roll` }];
+    }
+  }
+  return <dl className="deed-rents" aria-label="Rent schedule">
+    {rows.map(({ label, rate }, index) => <div key={label} className={owner && !paused && active === index ? 'current-rent' : undefined}>
+      <dt>{label}{owner && !paused && active === index && <span className="sr-only">, current rent</span>}</dt><dd>{rate}</dd>
+    </div>)}
+  </dl>;
+}
+
+function SpaceNote({ space, map, settings }: { space: Space; map: BoardMap; settings: GameSettings }) {
+  const note = space.type === 'tax' ? `Pay ${money(space.amount)} to the bank.`
+    : space.type === 'start' ? `Collect ${money(map.salary)} when you pass Start.`
+    : space.type === 'card' ? `Draw a card from ${map.decks.find((deck) => deck.id === space.deckId)?.name ?? 'this deck'}.`
+    : space.type === 'go-to-jail' ? 'Go directly to jail.'
+    : space.type === 'jail' ? 'Visiting players carry on with their turn.'
+    : space.type === 'parking' && settings.vacationCash ? 'Collect the vacation pot when you land here.'
+    : null;
+  return note && <p className="deed-space-note">{note}</p>;
+}

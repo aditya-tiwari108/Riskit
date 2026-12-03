@@ -1,12 +1,13 @@
 import { ArrowRight } from 'lucide-react';
 import { tokens, type TokenId } from './game/tokens';
+import { PlayerAvatar } from './PlayerAvatar';
 
 type Props = {
-  selected: TokenId; taken: ReadonlySet<TokenId>; busy: boolean; initial: string;
+  selected: TokenId; taken: ReadonlySet<TokenId>; busy: boolean;
   onSelect: (token: TokenId) => void; onConfirm: () => void; onCancel?: () => void;
 };
 
-export function TokenPicker({ selected, taken, busy, initial, onSelect, onConfirm, onCancel }: Props) {
+export function TokenPicker({ selected, taken, busy, onSelect, onConfirm, onCancel }: Props) {
   return <section className="appearance-picker" aria-labelledby="appearance-title">
     <div className="appearance-controls">
       <h1 id="appearance-title">Choose your token</h1>
@@ -15,7 +16,7 @@ export function TokenPicker({ selected, taken, busy, initial, onSelect, onConfir
         {tokens.map((option) => <label key={option.id} title={taken.has(option.id) ? `${option.name} is taken` : option.name} style={{ '--piece': option.color } as React.CSSProperties}>
           <input type="radio" name="room-token" value={option.id} checked={selected === option.id} disabled={taken.has(option.id)} onChange={() => onSelect(option.id)} />
           <span className="appearance-swatch">
-            {selected === option.id && <b aria-hidden="true">{initial}</b>}
+            {selected === option.id && <PlayerAvatar color={option.color} />}
             <span className="sr-only">{option.name}{taken.has(option.id) ? ', taken' : ''}</span>
           </span>
         </label>)}
