@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeft, ArrowRight, Dice5, KeyRound, UsersRound } from 'lucide-react';
-import { classicMap, upgradeLegacyMap } from './game/classic-map';
+import { upgradeLegacyMap } from './game/classic-map';
+import { globalExchange } from './game/preset-boards';
 import { defaultSettings, type BoardMap } from './game/types';
 import { validateMap } from './game/validate-map';
 import { MapEditor } from './MapEditor';
-import { applyPalette, PalettePicker, storedPalette } from './PalettePicker';
 import { OnlineGame } from './OnlineGame';
 import { Die } from './Die';
 import { HomeArtwork } from './HomeArtwork';
@@ -17,6 +17,7 @@ import { parseMap } from './game/map-schema';
 import './style.css';
 import './riskit-refresh.css';
 import './map-studio.css';
+import './board-layout.css';
 
 type View = 'home' | 'editor' | 'online' | 'browse';
 const clone = <T,>(item: T): T => structuredClone(item);
@@ -25,8 +26,8 @@ const clone = <T,>(item: T): T => structuredClone(item);
 function App() {
   const [view, setView] = useState<View>('home');
   const [map, setMap] = useState<BoardMap>(() => {
-    try { const saved = parseMap(JSON.parse(localStorage.getItem('riskit-map-v1') ?? 'null')); return saved ? upgradeLegacyMap(saved) : clone(classicMap); }
-    catch { return clone(classicMap); }
+    try { const saved = parseMap(JSON.parse(localStorage.getItem('riskit-map-v1') ?? 'null')); return saved ? upgradeLegacyMap(saved) : clone(globalExchange); }
+    catch { return clone(globalExchange); }
   });
   const settings = defaultSettings;
   const [nickname, setNickname] = useState(() => { try { return localStorage.getItem('riskit-nickname') ?? ''; } catch { return ''; } });
@@ -38,8 +39,6 @@ function App() {
   const [publicRooms, setPublicRooms] = useState<PublicRoom[]>([]);
   const [showJoin, setShowJoin] = useState(false);
   const [joinLink, setJoinLink] = useState('');
-  const [palette, setPalette] = useState(storedPalette);
-  useLayoutEffect(() => { applyPalette(palette); }, [palette]);
   useEffect(() => { try { localStorage.setItem('riskit-map-v1', JSON.stringify(map)); } catch { /* Export remains available if browser storage is unavailable. */ } }, [map]);
   const errors = validateMap(map);
   const openRoom = (room: RoomView, secret: string | null) => {
@@ -67,7 +66,7 @@ function App() {
             if (!(cause instanceof Error) || !cause.message.toLowerCase().includes('unavailable')) throw cause;
           }
         }
-        const result = await roomRequest<{ room: RoomView; inviteSecret: string }>({ type: 'create', name: nickname.trim(), map: classicMap, settings: { ...settings, privateRoom: false } });
+        const result = await roomRequest<{ room: RoomView; inviteSecret: string }>({ type: 'create', name: nickname.trim(), map: globalExchange, settings: { ...settings, privateRoom: false } });
         openRoom(result.room, result.inviteSecret);
       } else if (mode === 'create') {
         const result = await roomRequest<{ room: RoomView; inviteSecret: string }>({ type: 'create', name: nickname.trim(), map, settings });
@@ -96,7 +95,7 @@ function App() {
   };
 
   return <div className="app-shell">
-    {view !== 'online' && <header className="topbar"><button className="brand" onClick={() => setView('home')} aria-label="Riskit home"><span className="brand-mark"><Dice5 size={20} strokeWidth={2.4} /></span>riskit<span className="brand-dot">.</span></button><nav aria-label="Main navigation"><button className={view === 'editor' ? 'active' : ''} onClick={() => setView('editor')}>Map editor</button>{view === 'home' && <PalettePicker value={palette} onChange={setPalette} />}</nav></header>}
+    {view !== 'online' && <header className="topbar"><button className="brand" onClick={() => setView('home')} aria-label="Riskit home"><span className="brand-mark"><Dice5 size={20} strokeWidth={2.4} /></span>riskit<span className="brand-dot">.</span></button><nav aria-label="Main navigation"><button className={view === 'editor' ? 'active' : ''} onClick={() => setView('editor')}>Map editor</button></nav></header>}
     {view === 'home' && <main className="home-lobby"><HomeArtwork /><div className="home-die" aria-hidden="true"><Die value={5} /></div><h1>RISKIT<span>.</span></h1><label className="sr-only" htmlFor="home-nickname">Your nickname</label><input id="home-nickname" maxLength={30} value={nickname} onChange={(event) => setNickname(event.target.value)} placeholder="Your nickname" />{pendingInvite ? <button className="primary home-play" disabled={!onlineConfigured || connecting || !nickname.trim()} onClick={() => void connect('join')}>Join game <ArrowRight size={19} /></button> : <button className="primary home-play" disabled={!onlineConfigured || connecting || !nickname.trim()} onClick={() => void connect('match')}>Play <ArrowRight size={19} /></button>}<div className="home-links"><button className="outline-button" disabled={!onlineConfigured || connecting} onClick={() => void browseRooms()}><UsersRound size={16} /> Public rooms</button><button className="outline-button" disabled={!onlineConfigured || connecting} onClick={() => { setShowJoin(!showJoin); setOnlineError(''); }}><KeyRound size={16} /> Join a room</button><button className="outline-button home-create" disabled={!onlineConfigured || connecting || !nickname.trim() || errors.length > 0} onClick={() => void connect('create')}>Create private game</button></div>{showJoin && <form className="join-link-form" onSubmit={(event) => { event.preventDefault(); try { const parsed = parseInvitation(joinLink.trim(), location.origin); if (!parsed) throw new Error(); void connect('join', undefined, parsed); } catch { setOnlineError('Enter the room code or invitation link.'); } }}><label htmlFor="join-link">Room code or invitation link</label><div><input id="join-link" value={joinLink} onChange={(event) => setJoinLink(event.target.value)} placeholder="Enter a code or paste a link" autoComplete="off" /><button className="primary" disabled={connecting || !nickname.trim() || !joinLink.trim()} type="submit">Join</button></div></form>}{onlineError && <p className="online-error" role="alert">{onlineError}</p>}{!onlineConfigured && <p className="online-error">Online rooms are not configured.</p>}</main>}
     {view === 'editor' && <MapEditor map={map} errors={errors} author={nickname.trim() || 'Guest'}
       backLabel={onlineRoom ? 'Back to room' : 'Back home'} onBack={() => setView(onlineRoom ? 'online' : 'home')} onChange={setMap} />}

@@ -1,3 +1,16 @@
+import type { CSSProperties } from 'react';
+import { spacesPerSide } from './game/board-geometry';
+import type { BoardMap } from './game/types';
+
+export function boardStyle(map: BoardMap): CSSProperties {
+  return {
+    background: boardBackground(map.theme.board),
+    '--board-text': boardTextColor(map.theme.board),
+    '--board-interior': spacesPerSide(map.spaces.length) - 1,
+    '--map-accent': map.theme.accent,
+  } as CSSProperties;
+}
+
 export function boardBackground(hex: string): string {
   return hex.toLowerCase() === '#15101f' ? 'var(--table, #15101f)' : hex;
 }

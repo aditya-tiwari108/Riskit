@@ -3,7 +3,7 @@ import { Download, X } from 'lucide-react';
 import { Board } from './Board';
 import { downloadMap } from './client/download-map';
 import { onlineConfigured, roomRequest } from './client/online';
-import { mapPresets } from './game/map-presets';
+import { featuredCommunityMaps, mapPresets } from './game/map-presets';
 import type { CommunityMap } from './game/community-map';
 import type { BoardMap } from './game/types';
 
@@ -20,13 +20,15 @@ export function MapLibrary({ useLabel, onUse, onClose, draft }: Props) {
   const [section, setSection] = useState<'presets' | 'community'>('presets');
   const [presetsId, setPresetsId] = useState(mapPresets[0].id);
   const [page, setPage] = useState<Page>();
+  const [featuredId, setFeaturedId] = useState<string>(featuredCommunityMaps[0].id);
   const [community, setCommunity] = useState<{ entry: CommunityMap; map: BoardMap }>();
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState('');
   const [failure, setFailure] = useState('');
   const preset = mapPresets.find((item) => item.id === presetsId)!;
-  const selected = section === 'presets' ? preset.map : community?.map;
-  const selectedId = section === 'presets' ? preset.id : community?.entry.id;
+  const featured = featuredCommunityMaps.find((item) => item.id === featuredId)!;
+  const selected = section === 'presets' ? preset.map : community?.map ?? featured.map;
+  const selectedId = section === 'presets' ? preset.id : community?.entry.id ?? featured.id;
 
   useEffect(() => { dialog.current?.showModal(); }, []);
 
@@ -64,6 +66,10 @@ export function MapLibrary({ useLabel, onUse, onClose, draft }: Props) {
       <div className="map-library-list">
         {section === 'presets' ? mapPresets.map(({ id, map }) => <button type="button" key={id}
           disabled={working} aria-pressed={id === selectedId} onClick={() => setPresetsId(id)}>{map.name}</button>) : <>
+          {featuredCommunityMaps.map(({ id, map }) => <button type="button" key={id}
+            aria-pressed={id === selectedId} disabled={working} onClick={() => { setFeaturedId(id); setCommunity(undefined); }}>
+            <strong>{map.name}</strong><small>By Riskit</small>
+          </button>)}
           {page?.items.map((entry) => <button type="button" key={entry.id} disabled={working} aria-pressed={entry.id === selectedId}
             onClick={() => void run(async () => {
               const map = await roomRequest<BoardMap>({ type: 'get-map', id: entry.id });
@@ -71,12 +77,12 @@ export function MapLibrary({ useLabel, onUse, onClose, draft }: Props) {
             })}><strong>{entry.name}</strong><small>By {entry.author}</small></button>)}
           {page?.next != null && <button type="button" disabled={working} onClick={() => void run(() => loadPage(page.next!))}>More maps</button>}
           {working && !page && <p role="status">Loading maps…</p>}
-          {page && !page.items.length && <p>No community maps yet.</p>}
+          {page && !page.items.length && <p>No player-published maps yet.</p>}
           {!page && failure && <button type="button" onClick={() => void run(loadPage)}>Retry</button>}
           {!onlineConfigured && <p>Community maps require an online connection.</p>}
         </>}
       </div>
-      {selected ? <section className="map-library-preview" aria-label="Selected map">
+      <section className="map-library-preview" aria-label="Selected map">
         <div><h3>{selected.name}</h3><p>{selected.description}</p></div>
         <Board map={selected} />
         <div className="map-library-actions">
@@ -93,7 +99,7 @@ export function MapLibrary({ useLabel, onUse, onClose, draft }: Props) {
             setMessage('Map unpublished.');
           })}>Unpublish</button>}
         </div>
-      </section> : <p className="map-library-empty">{page?.items.length ? 'Select a map to see its board.' : ''}</p>}
+      </section>
     </div>
     {section === 'community' && draft && <footer className="map-library-publish">
       <span>{draft.valid ? <>Make <strong>{draft.map.name}</strong> available to other players.</> : 'Resolve the errors in your draft before publishing.'}</span>

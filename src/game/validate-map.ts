@@ -1,5 +1,6 @@
 import type { BoardMap } from './types';
 import { parseMap } from './map-schema.ts';
+import { maxBoardSpaces, minBoardSpaces, spacesPerSide, validBoardSize } from './board-geometry.ts';
 
 /** Returns all problems rather than making an editor fix them one at a time. */
 export function validateMap(map: BoardMap): string[] {
@@ -12,9 +13,10 @@ export function validateMap(map: BoardMap): string[] {
   const money = (value: number) => Number.isSafeInteger(value) && value >= 0 && value <= 1000000;
   if (!map.name.trim()) errors.push('Give the map a name.');
   if (map.version !== 1) errors.push('This map version is not supported.');
-  if (map.spaces.length !== 40) errors.push('The board must have 40 spaces.');
+  const side = spacesPerSide(map.spaces.length);
+  if (!validBoardSize(map.spaces.length)) errors.push(`The board needs ${minBoardSpaces} to ${maxBoardSpaces} spaces, divided equally across four sides.`);
   if (map.spaces[0]?.type !== 'start') errors.push('The first space must be Start.');
-  if (map.spaces[10]?.type !== 'jail' || map.spaces[20]?.type !== 'parking' || map.spaces[30]?.type !== 'go-to-jail') errors.push('Jail, Vacation and Go to jail must be on their board corners.');
+  if (map.spaces[side]?.type !== 'jail' || map.spaces[2 * side]?.type !== 'parking' || map.spaces[3 * side]?.type !== 'go-to-jail') errors.push('Jail, Vacation and Go to jail must be on their board corners.');
   for (const type of ['start', 'jail', 'parking', 'go-to-jail'] as const) {
     if (map.spaces.filter((space) => space.type === type).length !== 1) errors.push(`The board needs exactly one ${type} space.`);
   }
@@ -28,7 +30,7 @@ export function validateMap(map: BoardMap): string[] {
   for (const set of map.sets) {
     if (!set.name.trim() || !/^#[0-9a-f]{6}$/i.test(set.color) || !money(set.houseCost)) errors.push(`Set “${set.name || set.id}” needs a name, color and valid building cost.`);
     const count = map.spaces.filter((space) => space.type === 'property' && space.setId === set.id).length;
-    if (count < 2 || count > 3) errors.push(`Set “${set.name || set.id}” needs two or three properties.`);
+    if (count < 1 || count >= side) errors.push(`Set “${set.name || set.id}” needs between 1 and ${side - 1} properties.`);
   }
   for (const space of map.spaces) {
     if (!space.name.trim()) errors.push(`Space ${space.id} needs a name.`);

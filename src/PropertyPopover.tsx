@@ -5,9 +5,10 @@ import { PlayerAvatar } from './PlayerAvatar';
 import { TileIcon } from './TileIcon';
 import type { RoomView } from './client/online';
 import { buildingChangeError, mortgageError, mortgageValue, ownsSet, unmortgageCost } from './game/economy';
+import { spacesPerSide } from './game/board-geometry';
 import type { BoardMap, GameSettings, Space } from './game/types';
 
-export type Inspection = { index: number; source: 'board' | 'list'; anchor: HTMLButtonElement };
+export type Inspection = { index: number; spaceId: string; source: 'board' | 'list'; anchor: HTMLButtonElement };
 type Game = NonNullable<RoomView['state']>;
 type Props = {
   inspection: Inspection;
@@ -25,11 +26,11 @@ type Props = {
 const money = (amount: number) => `$${amount.toLocaleString()}`;
 export const buildingLabel = (level: number) => level === 5 ? 'Hotel' : level === 1 ? '1 house' : `${level} houses`;
 
-function placement({ source, index }: Inspection) {
+function placement({ source, index }: Inspection, side: number) {
   if (source === 'list') return 'left';
-  if (index <= 10) return 'bottom';
-  if (index < 20) return 'left';
-  if (index <= 30) return 'top';
+  if (index <= side) return 'bottom';
+  if (index < side * 2) return 'left';
+  if (index <= side * 3) return 'top';
   return 'right';
 }
 
@@ -64,7 +65,7 @@ export function PropertyPopover({ inspection, map, settings, game, seatId, busy,
   }, [inspection.anchor]);
 
   return <div ref={popup} role="dialog" aria-labelledby={titleId} popover="auto"
-    className="deed-popover" data-placement={placement(inspection)}
+    className="deed-popover" data-placement={placement(inspection, spacesPerSide(map.spaces.length))}
     style={{ '--deed-accent': space.tileColor ?? set?.color ?? '#a99bd5' } as React.CSSProperties}
     onToggle={(event) => { if (event.newState === 'closed') onClose(); }}>
     <header className="deed-heading">

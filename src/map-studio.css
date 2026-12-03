@@ -51,16 +51,6 @@
 .map-library-preview h3 { margin:0; font-size:17px; overflow-wrap:anywhere; }
 .map-library-preview p { margin:3px 0 0; color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
 .map-library-preview .board { max-width:min(100%,52dvh); justify-self:center; }
-.map-library-preview .tile:not(.tile-card) .tile-name { font-size:clamp(5px,1.4cqw,12px); max-inline-size:100%; overflow-wrap:anywhere; }
-.map-library-preview .tile:not(.tile-card):is(.edge-top,.edge-bottom) .tile-name { max-inline-size:calc(100% - 2px); }
-.map-library-preview .tile :is(.tile-price,.flag-badge) { font-size:clamp(5px,1.2cqw,9px); }
-.map-library-preview .tile .flag-badge { width:clamp(10px,2.7cqw,26px); height:clamp(10px,2.7cqw,26px); }
-.map-library-preview :is(.edge-top,.edge-bottom) .flag-badge { inset-block:auto -1.35cqw; }
-.map-library-preview .edge-bottom .flag-badge { inset-block:-1.35cqw auto; }
-.map-library-preview .edge-left .flag-badge { right:-1.35cqw; }
-.map-library-preview .edge-right .flag-badge { left:-1.35cqw; }
-.map-library-preview .board-center { max-width:65%; }
-.map-library-preview .board-wordmark { font-size:clamp(24px,11cqw,58px); letter-spacing:-.06em; }
 .map-library-actions { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
 .map-library-actions .primary,.map-library-actions .outline-button,.map-library-publish .outline-button { min-height:36px; padding:7px 10px; gap:6px; }
 .map-library-publish { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-top:10px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }

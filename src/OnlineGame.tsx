@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Copy, House, Hotel, Plus, RefreshCw, Volume2, VolumeX, X } from 'lucide-react';
 import { invitation, roomRequest, supabase, type RoomView } from './client/online';
-import { TileIcon } from './TileIcon';
+import { TileFace } from './TileFace';
 import { FlagBackdrop, FlagBadge } from './FlagBadge';
 import { Board } from './Board';
 import { LobbySettings } from './LobbySettings';
@@ -14,7 +14,8 @@ import { diceFlightDuration } from './game/dice';
 import { CardEmblem, deckStyle } from './CardEmblem';
 import { tokenColors, tokens, type TokenId } from './game/tokens';
 import type { BoardMap, Space } from './game/types';
-import { boardBackground, boardTextColor } from './board-color';
+import { boardStyle } from './board-color';
+import { spacesPerSide, tileEdge, tilePosition } from './game/board-geometry';
 import { cardPath, jailPath, newLogEntries, readRoll, rollPath, slideDuration, slideKeyframes } from './game/visual-motion';
 import { previewMortgage } from './client/optimistic';
 import { playSound, setSoundEnabled, unlockSound } from './client/sound';
@@ -27,12 +28,6 @@ const dollars = (value: number) => `$${value.toLocaleString()}`;
 const diceReadTime = 180;
 type Movement = { id: string; path: number[]; teleport: boolean };
 type Presentation = { readyAt: number; movement?: Movement; onArrival?: () => void };
-function position(index: number) {
-  if (index <= 10) return { gridColumn: index + 1, gridRow: 1 };
-  if (index <= 20) return { gridColumn: 11, gridRow: index - 9 };
-  if (index <= 30) return { gridColumn: 31 - index, gridRow: 11 };
-  return { gridColumn: 1, gridRow: 41 - index };
-}
 
 export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onExit }: Props) {
   const [room, setRoom] = useState(initialRoom);
@@ -62,7 +57,10 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const visualPositionsRef = useRef<Record<string, number>>({});
   const previousGame = useRef(initialRoom.state);
   const attemptedDrawVersion = useRef<number | null>(null);
-  const [inspection, setInspection] = useState<Inspection | null>(null);
+  const [requestedInspection, setInspection] = useState<Inspection | null>(null);
+  const inspection = requestedInspection && room.map.spaces[requestedInspection.index]?.id === requestedInspection.spaceId
+    ? requestedInspection : null;
+  const side = spacesPerSide(room.map.spaces.length);
   const [tokenDraft, setTokenDraft] = useState<TokenId>();
   const [editingToken, setEditingToken] = useState(false);
   const [bid, setBid] = useState(10);
@@ -451,7 +449,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const playerColor = (id?: string) => colors.get(id ?? '') ?? tokens[0].color;
   const inspect = (index: number, anchor: HTMLButtonElement, source: Inspection['source'] = 'board') => {
     setError('');
-    setInspection((current) => current?.anchor === anchor ? null : { index, anchor, source });
+    setInspection((current) => current?.anchor === anchor ? null : { index, spaceId: room.map.spaces[index].id, anchor, source });
   };
   return <main className="online-page">{connectionError && <div className="online-error" role="status">Connection interrupted. Trying to reconnect…</div>}{error && <div className="online-error" role="alert">{error}</div>}
     {room.status === 'lobby' && <div className="lobby-layout">
@@ -496,13 +494,13 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
           onChange={(settings, map) => send({ type: 'update-lobby', version: room.version, settings, map })} onEditMap={() => onEditMap(room)} />
       </div>
     </div>}
-    {game && <div className="game-layout"><div className="room-left">{sharePanel}<RoomChat room={room} send={sendMessage} controls={roomControls} /></div><div className="board-column"><div className="game-board" style={{ background: boardBackground(room.map.theme.board), "--board-text": boardTextColor(room.map.theme.board) } as React.CSSProperties}>{room.map.spaces.map((item, index) => {
+    {game && <div className="game-layout"><div className="room-left">{sharePanel}<RoomChat room={room} send={sendMessage} controls={roomControls} /></div><div className="board-column"><div className="game-board" style={boardStyle(room.map)}>{room.map.spaces.map((item, index) => {
       const set = item.type === 'property' ? room.map.sets.find((group) => group.id === item.setId) : undefined;
       const occupants = game.players.filter((player) => !player.bankrupt && (visualPositions[player.id] ?? player.position) === index);
       const ownerId = game.holdings[item.id]?.owner; const ownerIndex = game.players.findIndex((player) => player.id === ownerId);
       const owner = ownerIndex >= 0 ? game.players[ownerIndex] : null; const buildings = game.holdings[item.id]?.buildings ?? 0;
-      const style = { ...position(index), '--tile-accent': item.tileColor ?? set?.color ?? '#686185', '--owner-color': owner ? playerColor(owner.id) : undefined } as React.CSSProperties;
-      return <button key={item.id} data-tile-index={index} className={`game-tile tile-${item.type} ${item.tileColor ? "custom-tile-color" : ""} ${index % 10 === 0 ? 'corner' : index < 10 ? 'edge-top' : index < 20 ? 'edge-right' : index < 30 ? 'edge-bottom' : 'edge-left'} ${inspection?.index === index ? 'selected' : ''} ${owner ? 'is-owned' : ''} ${game.holdings[item.id]?.mortgaged ? 'is-mortgaged' : ''}`} style={style} onClick={(event) => inspect(index, event.currentTarget)} aria-haspopup="dialog" aria-expanded={inspection?.source === 'board' && inspection.index === index} aria-label={`${item.name}${owner ? `, owned by ${owner.name}` : ''}${buildings ? `, ${buildingLabel(buildings)}` : ''}${occupants.length ? `, players: ${occupants.map((player) => player.name).join(', ')}` : ''}`}><FlagBackdrop code={item.flag} /><span className="tile-color" style={{ background: set?.color ?? 'transparent' }} /><span className="tile-icon"><TileIcon space={item} /></span><span className="tile-name">{item.name}</span><FlagBadge code={item.flag} />{'price' in item && (owner ? <span className="tile-owner-band" aria-hidden="true">
+      const style = { ...tilePosition(index, side), '--tile-accent': item.tileColor ?? set?.color ?? '#686185', '--owner-color': owner ? playerColor(owner.id) : undefined } as React.CSSProperties;
+      return <button key={item.id} data-tile-index={index} className={`game-tile tile-${item.type} ${item.tileColor ? 'custom-tile-color' : ''} ${tileEdge(index, side)} ${'price' in item ? 'has-price' : ''} ${item.flag ? 'has-flag' : ''} ${inspection?.index === index ? 'selected' : ''} ${owner ? 'is-owned' : ''} ${game.holdings[item.id]?.mortgaged ? 'is-mortgaged' : ''}`} style={style} onClick={(event) => inspect(index, event.currentTarget)} aria-haspopup="dialog" aria-expanded={inspection?.source === 'board' && inspection.index === index} title={item.name} aria-label={`${item.name}${owner ? `, owned by ${owner.name}` : ''}${buildings ? `, ${buildingLabel(buildings)}` : ''}${occupants.length ? `, players: ${occupants.map((player) => player.name).join(', ')}` : ''}`}><FlagBackdrop code={item.flag} /><span className="tile-color" style={{ background: set?.color ?? 'transparent' }} /><TileFace space={item} /><FlagBadge code={item.flag} />{'price' in item && (owner ? <span className="tile-owner-band" aria-hidden="true">
         {buildings > 0 && <span className={`tile-improvements${buildings === 5 ? ' hotel' : ''}`}>
           {buildings === 5 ? <Hotel strokeWidth={2.5} /> : <><House strokeWidth={2.5} /><b>×{buildings}</b></>}
         </span>}
@@ -511,7 +509,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       const index = visualPositions[player.id] ?? player.position;
       const occupants = game.players.filter((p) => !p.bankrupt && (visualPositions[p.id] ?? p.position) === index);
       const offset = occupants.findIndex((p) => p.id === player.id) - (occupants.length - 1) / 2;
-      return <MovingToken key={player.id} index={index} offset={offset} color={playerColor(player.id)} name={player.name} animate={!teleporting.current[player.id]} motion={activeMotion?.id === player.id ? activeMotion : null} />;
+      return <MovingToken key={player.id} index={index} side={side} offset={offset} color={playerColor(player.id)} name={player.name} animate={!teleporting.current[player.id]} motion={activeMotion?.id === player.id ? activeMotion : null} />;
     })}
       <div className="game-center">
         <div className="roll-display">
@@ -597,7 +595,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   </main>;
 }
 
-function MovingToken({ index, offset, color, name, animate, motion }: { index: number; offset: number; color: string; name: string; animate: boolean; motion: { path: number[]; duration: number } | null }) {
+function MovingToken({ index, side, offset, color, name, animate, motion }: { index: number; side: number; offset: number; color: string; name: string; animate: boolean; motion: { path: number[]; duration: number } | null }) {
   const element = useRef<HTMLSpanElement>(null);
   const previous = useRef<DOMRect | null>(null);
   useLayoutEffect(() => {
@@ -622,7 +620,8 @@ function MovingToken({ index, offset, color, name, animate, motion }: { index: n
       if (frames.length) node.animate(frames, { duration: motion?.duration ?? 250, easing: 'linear' });
     }
   }, [index, offset, animate]);
-  return <span ref={element} className="board-token" style={{ ...position(index), marginLeft: `${offset * 14}px` }} title={name} aria-label={name}><PlayerAvatar className="mini-token" color={color} gaze={index > 30 ? 'right' : index > 10 && index < 20 ? 'left' : 'center'} /></span>;
+  const edge = tileEdge(index, side);
+  return <span ref={element} className="board-token" style={{ ...tilePosition(index, side), marginLeft: `${offset * 14}px` }} title={name} aria-label={name}><PlayerAvatar className="mini-token" color={color} gaze={edge === 'edge-left' ? 'right' : edge === 'edge-right' ? 'left' : 'center'} /></span>;
 }
 
 type TradeCard = { deckId: string; cardId: string };

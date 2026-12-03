@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { auctionAction, buyProperty, changeBuilding, changeMortgage, declareBankruptcy, declineProperty, drawCard, endTurn, payJailFine, proposeTrade, respondToTrade, reviewTrade, roll, secureRandomInt, sellSetBuildings, settleDebt, tradeAcceptanceAllowed, useJailCard, type GameState } from '../game/turns.ts';
 import { stepBot } from '../game/bot.ts';
+import { maxBoardSpaces } from '../game/board-geometry.ts';
 
 const id = z.string().min(1).max(100);
 const card = z.object({ deckId: id, cardId: id }).strict();
-const trade = z.object({ to: id, giveCash: z.number().int().min(0).max(1000000), receiveCash: z.number().int().min(0).max(1000000), giveProperties: z.array(id).max(40), receiveProperties: z.array(id).max(40), giveCards: z.array(card).max(20), receiveCards: z.array(card).max(20) }).strict();
+const trade = z.object({ to: id, giveCash: z.number().int().min(0).max(1000000), receiveCash: z.number().int().min(0).max(1000000), giveProperties: z.array(id).max(maxBoardSpaces), receiveProperties: z.array(id).max(maxBoardSpaces), giveCards: z.array(card).max(20), receiveCards: z.array(card).max(20) }).strict();
 const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal(['roll', 'buy', 'decline', 'end', 'draw', 'pay-jail', 'settle-debt', 'bankrupt']) }),
   z.strictObject({ type: z.literal('use-jail-card'), index: z.number().int().min(0).max(19) }),

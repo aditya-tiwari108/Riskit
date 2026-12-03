@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { BoardMap } from './types';
+import { maxBoardSpaces, minBoardSpaces, validBoardSize } from './board-geometry.ts';
 
 const id = z.string().max(100);
 const integer = z.number().int().min(-1000000).max(1000000);
@@ -25,7 +26,7 @@ const schema = z.object({
   version: z.literal(1), name: z.string().max(100), description: z.string().max(1000),
   theme: z.object({ board: z.string().regex(/^#[0-9a-f]{6}$/i), accent: z.string().regex(/^#[0-9a-f]{6}$/i) }),
   startCash: integer, salary: integer,
-  spaces: z.array(space).length(40),
+  spaces: z.array(space).min(minBoardSpaces).max(maxBoardSpaces).refine((spaces) => validBoardSize(spaces.length)),
   sets: z.array(z.object({ id, name: z.string().max(100), color: z.string().regex(/^#[0-9a-f]{6}$/i), houseCost: integer })).max(20),
   decks: z.array(z.object({ id, name: z.string().max(100), cards: z.array(z.object({ id, text: z.string().max(200), effect })).max(100) })).max(10),
 });

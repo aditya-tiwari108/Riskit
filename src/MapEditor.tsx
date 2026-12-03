@@ -9,6 +9,7 @@ import { TransportFields } from './TransportFields';
 import { flagOptions } from './FlagBadge';
 import { downloadMap } from './client/download-map';
 import { parseMap } from './game/map-schema';
+import { spacesPerSide } from './game/board-geometry';
 import type { BoardMap, Space } from './game/types';
 
 type Props = {
@@ -29,6 +30,7 @@ export function MapEditor({ map, errors, author, backLabel, onBack, onChange }: 
   const [library, setLibrary] = useState(false);
   const [notice, setNotice] = useState('');
   const space = map.spaces[selected];
+  const side = spacesPerSide(map.spaces.length);
 
   function selectSpace(index: number) {
     setSelected(index);
@@ -58,8 +60,8 @@ export function MapEditor({ map, errors, author, backLabel, onBack, onChange }: 
 
   function moveSpace(direction: -1 | 1) {
     let to = selected + direction;
-    if (to % 10 === 0) to += direction;
-    if (to < 1 || to >= map.spaces.length || selected % 10 === 0) return;
+    if (to % side === 0) to += direction;
+    if (to < 1 || to >= map.spaces.length || selected % side === 0) return;
     const spaces = [...map.spaces];
     [spaces[selected], spaces[to]] = [spaces[to], spaces[selected]];
     onChange({ ...map, spaces });
@@ -103,9 +105,9 @@ export function MapEditor({ map, errors, author, backLabel, onBack, onChange }: 
             <label>Space<select value={selected} onChange={(event) => selectSpace(Number(event.target.value))}>
               {map.spaces.map((item, index) => <option key={item.id} value={index}>{index + 1} · {item.name}</option>)}
             </select></label>
-            {selected % 10 !== 0 && <div className="studio-reorder">
+            {selected % side !== 0 && <div className="studio-reorder">
               <button className="outline-button" aria-label="Move space earlier" title="Move earlier" disabled={selected === 1} onClick={() => moveSpace(-1)}><ArrowUp size={16} /></button>
-              <button className="outline-button" aria-label="Move space later" title="Move later" disabled={selected === 39} onClick={() => moveSpace(1)}><ArrowDown size={16} /></button>
+              <button className="outline-button" aria-label="Move space later" title="Move later" disabled={selected === map.spaces.length - 1} onClick={() => moveSpace(1)}><ArrowDown size={16} /></button>
             </div>}
           </div>
           <label>Space name<input value={space.name} maxLength={100} onChange={(event) => updateSpace({ ...space, name: event.target.value })} /></label>
