@@ -8,7 +8,7 @@ import { LobbySettings } from './LobbySettings';
 import { RoomChat } from './RoomChat';
 import { TokenPicker } from './TokenPicker';
 import { Die } from './Die';
-import { diceFlightDuration, dieLandingTime } from './game/dice';
+import { diceFlightDuration } from './game/dice';
 import { CardEmblem, deckStyle } from './CardEmblem';
 import { tokenColors, tokens, type TokenId } from './game/tokens';
 import type { BoardMap, Space } from './game/types';
@@ -17,7 +17,7 @@ import { cardPath, newLogEntries, readRoll, rollPath, slideDuration, slideKeyfra
 import { buildingChangeError, mortgageError, ownsSet } from './game/economy';
 import { previewMortgage } from './client/optimistic';
 import { playSound, setSoundEnabled, unlockSound } from './client/sound';
-import { outcomeCue } from './client/game-cues';
+import { mentionsPlayer, outcomeCue } from './client/game-cues';
 import { tradeAcceptanceAllowed } from './game/turns';
 import { normalizeRoomCode } from './game/room-code';
 
@@ -81,7 +81,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const [copied, setCopied] = useState(false);
   const [soundOn, setSoundOn] = useState(() => { try { return localStorage.getItem('riskit-sound') !== 'off'; } catch { return true; } });
   const previousChat = useRef(initialRoom.chat);
-  const previousStatus = useRef(initialRoom.status);
+  const previousSeats = useRef(initialRoom.seats);
   const refresh = useCallback(async () => {
     try {
       const latest = await roomRequest<RoomView>({ type: 'get', roomId: initialRoom.id });
@@ -227,6 +227,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   };
   const game = optimistic?.version === room.version ? optimistic.game : room.state;
   const me = game?.players.find((player) => player.id === room.yourSeatId);
+  const mySeat = room.seats.find((seat) => seat.id === room.yourSeatId);
   const current = game?.players[game.current];
   const myTurn = current?.id === room.yourSeatId;
   const debtor = game?.debt?.playerId === room.yourSeatId;
@@ -251,12 +252,23 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const hasExtraRoll = Boolean(game?.doubles && game.phase !== 'finished' && !current?.inJail);
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [room.status]);
   useEffect(() => {
-    if (previousStatus.current === 'lobby' && room.status === 'playing' && !room.state?.dice) playSound('start');
-    previousStatus.current = room.status;
     const known = new Set(previousChat.current.map((message) => message.id));
-    if (room.chat.some((message) => !known.has(message.id) && message.seatId !== room.yourSeatId)) playSound('chatIn');
+    const incoming = room.chat.filter((message) => !known.has(message.id) && message.seatId !== room.yourSeatId);
+    if (incoming.length) playSound(mySeat && incoming.some((message) => mentionsPlayer(message.text, mySeat.name)) ? 'chatMention' : 'chatIn');
     previousChat.current = room.chat;
-  }, [room.status, room.chat, room.yourSeatId]);
+    if (room.status === 'lobby') {
+      const earlier = new Set(previousSeats.current.map((seat) => seat.id));
+      const latest = new Set(room.seats.map((seat) => seat.id));
+      if (room.seats.some((seat) => seat.id !== room.yourSeatId && !earlier.has(seat.id))) playSound('playerIn');
+      if (previousSeats.current.some((seat) => seat.id !== room.yourSeatId && !latest.has(seat.id))) playSound('playerOut');
+    }
+    previousSeats.current = room.seats;
+  }, [room.status, room.chat, room.seats, room.yourSeatId, mySeat?.name]);
+  useEffect(() => {
+    if (!myTurn || game?.phase !== 'roll' || hasExtraRoll || presentingTurn || me?.bankrupt) return;
+    const timer = window.setTimeout(() => playSound('turn'), 60_000);
+    return () => window.clearTimeout(timer);
+  }, [myTurn, game?.phase, game?.turnSerial, hasExtraRoll, presentingTurn, me?.bankrupt]);
   useEffect(() => { if (current && !presentingTurn) setSelected(current.position); }, [current?.id, current?.position, presentingTurn]);
   useEffect(() => { if (game?.auction) setBid(game.auction.bid + 10); }, [game?.auction?.bid]);
   // Keep visual motion separate from server state and queue successive authoritative moves.
@@ -305,6 +317,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     if (!game) return;
     const old = previousGame.current;
     previousGame.current = game;
+    if (!old) playSound('start');
     const newLog = old ? newLogEntries(old.log, game.log) : game.log;
     const rolls = newLog.map(readRoll).filter((roll) => roll !== null);
     const lastRoll = rolls.at(-1);
@@ -315,7 +328,6 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       setDisplayRoll(lastRoll);
       const settledAt = Math.max(now, (localRollStarted.current ?? now) + diceFlightDuration);
       readyAt = settledAt + diceReadTime;
-      motionQueue.current.push({ readyAt: settledAt + dieLandingTime, onArrival: () => playSound('diceSettle') });
       if (localRollStarted.current === null) {
         playSound('dice');
         setRollingReplay(true);
@@ -329,7 +341,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     const card = deck?.cards.find((item) => item.id === draw?.cardId);
     const drawer = game.players.find((player) => player.id === draw?.playerId);
     if (draw && deck && card && drawer) {
-      playSound(deck.id === 'community' ? 'treasure' : 'surprise');
+      playSound('card');
       setCardReveal({ id: draw.id, deck: deck.name, deckId: deck.id, text: card.text, player: drawer.name });
       if (revealTimer.current !== null) window.clearTimeout(revealTimer.current);
       revealTimer.current = window.setTimeout(() => setCardReveal(null), 4500);
@@ -370,7 +382,16 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       return previous?.owner && previous.owner === holding.owner &&
         (previous.buildings !== holding.buildings || (holding.owner !== room.yourSeatId && previous.mortgaged !== holding.mortgaged));
     });
-    const cue = outcomeCue(newLog, turnStarted, game.phase === 'finished' && old?.phase !== 'finished');
+    const cashIncrease = changes.some(([id, change]) => id === room.yourSeatId && change.amount > 0);
+    const cue = outcomeCue(newLog, {
+      turnStarted,
+      finished: game.phase === 'finished' && old?.phase !== 'finished' ? game.winner === room.yourSeatId ? 'win' : 'loss' : undefined,
+      auctionStarted: Boolean(game.auction && (!old?.auction || game.pendingSpace !== old.pendingSpace)),
+      tradeInvolvesSeat: Boolean(game.trade && (game.trade.from === room.yourSeatId || game.trade.to === room.yourSeatId)),
+      rentReceived: Boolean(mySeat && cashIncrease && newLog.some((entry) => entry.endsWith(` in rent to ${mySeat.name}.`))),
+      incomeReceived: card?.effect.type === 'collect' || cashIncrease && newLog.some((entry) => entry.endsWith(' to another player.')),
+      releasedFromJail: game.players.some((player) => !player.inJail && !player.bankrupt && old?.players.some((previous) => previous.id === player.id && previous.inJail)),
+    });
     const onArrival = () => {
       setVisibleLog(game.log);
       setVisibleCash(Object.fromEntries(game.players.map((player) => [player.id, player.cash])));
@@ -378,11 +399,12 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       else if (assetChange) {
         const [id, holding] = assetChange;
         const previous = old!.holdings[id];
-        if (holding.buildings > previous.buildings) playSound(holding.buildings === 5 ? 'hotel' : 'build');
+        if (holding.buildings > previous.buildings) playSound('build');
         else if (holding.buildings < previous.buildings) playSound('sellBuilding');
         else playSound(holding.mortgaged ? 'mortgage' : 'unmortgage');
       }
       else if (movements.length && !draw) playSound('land');
+      if (turnStarted && cue !== 'turn') playSound('turn', .23);
       if (changes.length) {
         setCashChanges((current) => ({ ...current, ...Object.fromEntries(changes) }));
         const version = room.version;
@@ -428,7 +450,6 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     <button className="room-icon-button" aria-label={soundOn ? 'Mute sound' : 'Turn sound on'} title={soundOn ? 'Mute sound' : 'Turn sound on'} onClick={() => { setSoundEnabled(!soundOn); setSoundOn(!soundOn); }}>{soundOn ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>
     <button className="room-icon-button" aria-label="Refresh room" title="Refresh room" onClick={() => void refresh()}><RefreshCw size={17} /></button>
   </div>;
-  const mySeat = room.seats.find((seat) => seat.id === room.yourSeatId);
   const choosingToken = room.status === 'lobby' && (!mySeat?.token || editingToken);
   const reservedTokens = new Set(room.seats.filter((seat) => seat.id !== room.yourSeatId).flatMap((seat) => seat.token ? [seat.token] : []));
   const proposedToken = tokenDraft ?? mySeat?.token;

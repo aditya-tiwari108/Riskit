@@ -1,21 +1,35 @@
 import { expect, it } from 'vitest';
-import { outcomeCue } from './game-cues';
+import { mentionsPlayer, outcomeCue } from './game-cues';
 
 it('gives rent its own landing cue even when the player collected salary en route', () => {
-  expect(outcomeCue([
+  const landing = [
     'A passed Start and collected $200.',
     'A landed on Salvador.',
     'A paid $10 in rent to B.',
-  ], false, false)).toBe('rent');
-  expect(outcomeCue(['A bought Salvador for $60.'], false, false)).toBe('purchase');
+  ];
+  expect(outcomeCue(landing)).toBe('rent');
+  expect(outcomeCue(landing, { rentReceived: true })).toBe('income');
+  expect(outcomeCue(['A bought Salvador for $60.'])).toBe('purchase');
 });
 
 it('distinguishes trades, tax, jail and turn handoffs', () => {
-  expect(outcomeCue(['A offered a trade to B.'], false, false)).toBe('tradeOffer');
-  expect(outcomeCue(['B declined A\'s trade.'], false, false)).toBe('tradeDecline');
-  expect(outcomeCue(['A and B completed a trade.'], false, false)).toBe('tradeAccept');
-  expect(outcomeCue(['A paid $200 in tax.'], false, false)).toBe('tax');
-  expect(outcomeCue(['A went to jail.'], false, false)).toBe('jail');
-  expect(outcomeCue([], true, false)).toBe('turn');
-  expect(outcomeCue([], false, false)).toBeUndefined();
+  expect(outcomeCue(['A offered a trade to B.'], { tradeInvolvesSeat: true })).toBe('tradeOffer');
+  expect(outcomeCue(['A offered a trade to B.'])).toBe('tradeOfferOther');
+  expect(outcomeCue(['B declined A\'s trade.'])).toBe('tradeDecline');
+  expect(outcomeCue(['A and B completed a trade.'])).toBe('tradeAccept');
+  expect(outcomeCue(['A paid $200 in tax.'])).toBe('tax');
+  expect(outcomeCue(['A went to jail.'])).toBe('jail');
+  expect(outcomeCue([], { releasedFromJail: true })).toBe('jailRelease');
+  expect(outcomeCue([], { auctionStarted: true })).toBe('bid');
+  expect(outcomeCue([], { turnStarted: true })).toBe('turn');
+  expect(outcomeCue([], { finished: 'loss' })).toBe('loss');
+  expect(outcomeCue([], { finished: 'win' })).toBe('win');
+  expect(outcomeCue(['A paid $0 for repairs.'])).toBeUndefined();
+});
+
+it('only plays the mention cue for a matching @nickname', () => {
+  expect(mentionsPlayer('Thanks, @casey+robin!', 'Casey+Robin')).toBe(true);
+  expect(mentionsPlayer('Thanks, Casey.', 'Casey')).toBe(false);
+  expect(mentionsPlayer('Hey @CaseyOther', 'Casey')).toBe(false);
+  expect(mentionsPlayer('Thanks, @Élodie.', 'Élodie')).toBe(true);
 });
