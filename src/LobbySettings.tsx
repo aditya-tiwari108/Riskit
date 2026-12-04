@@ -22,6 +22,7 @@ const rules: Array<{ key: keyof GameSettings; title: string; description: string
   { key: 'allowBots', icon: Bot, title: 'Allow bots', description: 'Add computer players to the table.' },
   { key: 'doubleSetRent', icon: Coins, title: 'Double rent on a full set', description: 'Double base rent on undeveloped properties.' },
   { key: 'vacationCash', icon: Palmtree, title: 'Vacation cash', description: 'Collect the pot when landing on Vacation.' },
+  { key: 'vacationSkipTurn', icon: Palmtree, title: 'Skip a turn on Vacation', description: 'Players who land here miss their next turn.' },
   { key: 'auction', icon: Gavel, title: 'Auctions', description: 'Auction properties when a player declines to buy.' },
   { key: 'noRentInJail', icon: LockKeyhole, title: 'No rent while in jail', description: 'Owners in jail do not collect rent.' },
   { key: 'mortgage', icon: HandCoins, title: 'Mortgages', description: 'Mortgage properties to raise cash.' },

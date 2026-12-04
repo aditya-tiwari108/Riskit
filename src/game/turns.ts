@@ -3,7 +3,7 @@ import { buildingChangeError, mortgageError, mortgageValue, rentFor, unmortgageC
 import { validateMap } from './validate-map.ts';
 import { auctionBotDelayMs, auctionExtensionMs, auctionOpeningMs, auctionRaises, maxAuctionBid } from './auction.ts';
 
-export type Player = { id: string; name: string; isBot: boolean; lastTradeTurn: number; cash: number; position: number; inJail: boolean; jailTurns: number; bankrupt: boolean; jailCards: { deckId: string; cardId: string }[] };
+export type Player = { id: string; name: string; isBot: boolean; lastTradeTurn: number; cash: number; position: number; inJail: boolean; jailTurns: number; onVacation?: boolean; bankrupt: boolean; jailCards: { deckId: string; cardId: string }[] };
 export type TurnPhase = 'roll' | 'buy' | 'end' | 'debt' | 'card' | 'auction' | 'trade' | 'payments' | 'jail-move' | 'jail-release' | 'finished';
 export type Debt = { playerId: string; creditorId: string | null; amount: number; reason: string; resume: TurnPhase; toVacation: boolean };
 export type Payment = { playerId: string; creditorId: string | null; amount: number };
@@ -12,6 +12,7 @@ export type TimedAuction = AuctionBase & { id: string; closesAt: number; botBidA
 export type Auction = TimedAuction | (AuctionBase & { id?: never; turn: string });
 export type CardDraw = { id: string; playerId: string; deckId: string; cardId: string };
 export type TradeOffer = { id?: string; reviewingUntil?: number; from: string; to: string; giveCash: number; receiveCash: number; giveProperties: string[]; receiveProperties: string[]; giveCards: { deckId: string; cardId: string }[]; receiveCards: { deckId: string; cardId: string }[]; resume: TurnPhase };
+export type TradeResult = Pick<TradeOffer, 'from' | 'to'> & { status: 'accepted' | 'declined' | 'cancelled' | 'expired' };
 export type GameState = {
   map: BoardMap; settings: GameSettings; players: Player[]; holdings: Holdings;
   current: number; phase: TurnPhase; doubles: number; dice: [number, number] | null;
@@ -21,6 +22,7 @@ export type GameState = {
   paymentQueue: Payment[];
   paymentResume: TurnPhase;
   trade: TradeOffer | null;
+  lastTrade?: TradeResult;
   liquidationQueue: string[];
   winner: string | null;
   turnSerial: number;
@@ -109,7 +111,17 @@ function land(next: GameState, player: Player, diceTotal: number, randomInt: (ma
     next.log.push(`${player.name} received a $${space.amount} rebate.`);
   }
   else if (space.type === 'go-to-jail') sendToJail(next, player);
-  else if (space.type === 'parking' && next.settings.vacationCash) { player.cash += next.vacationPot; next.log.push(`${player.name} collected $${next.vacationPot} from Vacation.`); next.vacationPot = 0; }
+  else if (space.type === 'parking') {
+    if (next.settings.vacationCash && next.vacationPot > 0) {
+      player.cash += next.vacationPot;
+      next.log.push(`${player.name} collected $${next.vacationPot} from Vacation.`);
+      next.vacationPot = 0;
+    }
+    if (next.settings.vacationSkipTurn) {
+      player.onVacation = true;
+      next.doubles = 0;
+    }
+  }
   else if (space.type === 'card') { next.pendingDeck = space.deckId; next.phase = 'card'; }
 }
 
@@ -190,6 +202,7 @@ export function declareBankruptcy(state: GameState, actor: string, now: number =
   else if (debt.toVacation && next.settings.vacationCash) next.vacationPot += player.cash;
   player.cash = 0; player.bankrupt = true; next.debt = null;
   if (next.trade && (next.trade.from === actor || next.trade.to === actor)) {
+    next.lastTrade = { from: next.trade.from, to: next.trade.to, status: 'cancelled' };
     next.trade = null;
     next.log.push(`The pending trade was cancelled because ${player.name} went bankrupt.`);
   }
@@ -233,10 +246,8 @@ function finishBankruptcyFlow(state: GameState, now: number = Date.now()) {
     openAuction(state, 'bankruptcy', now);
     return;
   }
-  if (currentPlayer(state).bankrupt) {
-    do { state.current = (state.current + 1) % state.players.length; } while (currentPlayer(state).bankrupt);
-    state.doubles = 0; state.dice = null; state.turnSerial++; state.phase = 'roll';
-  } else state.phase = state.paymentResume;
+  if (currentPlayer(state).bankrupt) startNextTurn(state);
+  else state.phase = state.paymentResume;
 }
 
 /** Draw the next server-shuffled card, applying its effect to the game. */
@@ -449,9 +460,11 @@ export function respondToTrade(state: GameState, actor: string, accept: boolean)
   if (!state.trade || (actor !== state.trade.to && !(actor === state.trade.from && !accept))) throw new Error('You cannot respond to this trade.');
   if (accept && !tradeAcceptanceAllowed(state)) throw new Error('Finish the current action before accepting this trade.');
   const next = cloneState(state); const offer = next.trade!; next.trade = null;
+  const { from: fromId, to: toId } = offer;
   // Rooms created before non-blocking offers may still be in the old trade phase.
   if (next.phase === 'trade') next.phase = offer.resume;
   if (!accept) {
+    next.lastTrade = { from: fromId, to: toId, status: actor === fromId ? 'cancelled' : 'declined' };
     const from = next.players.find((player) => player.id === offer.from)!;
     const to = next.players.find((player) => player.id === offer.to)!;
     next.log.push(actor === offer.from ? `${from.name} cancelled the trade with ${to.name}.` : `${to.name} declined ${from.name}'s trade.`);
@@ -459,6 +472,7 @@ export function respondToTrade(state: GameState, actor: string, accept: boolean)
   }
   try { validateTrade(next, offer); }
   catch (error) {
+    next.lastTrade = { from: fromId, to: toId, status: 'expired' };
     next.log.push(`The trade expired: ${error instanceof Error ? error.message : 'its terms are no longer valid.'}`);
     return next;
   }
@@ -473,6 +487,7 @@ export function respondToTrade(state: GameState, actor: string, accept: boolean)
       recipient.jailCards.push(sender.jailCards.splice(index, 1)[0]);
     }
   }
+  next.lastTrade = { from: fromId, to: toId, status: 'accepted' };
   next.log.push(`${from.name} and ${to.name} completed a trade.`);
   const transferFees = [...offer.giveProperties.map((id) => ({ id, owner: to.id })), ...offer.receiveProperties.map((id) => ({ id, owner: from.id }))].flatMap(({ id, owner }) => {
     const space = next.map.spaces.find((item) => item.id === id);
@@ -527,9 +542,24 @@ export function changeMortgage(state: GameState, actor: string, spaceId: string,
   return next;
 }
 
-export function endTurn(state: GameState, actor: string): GameState {
+function startNextTurn(state: Pick<GameState, 'current' | 'players' | 'turnSerial' | 'log' | 'dice' | 'doubles' | 'phase'>) {
+  while (true) {
+    state.current = (state.current + 1) % state.players.length;
+    const player = currentPlayer(state);
+    if (player.bankrupt) continue;
+    state.turnSerial++;
+    if (!player.onVacation) break;
+    player.onVacation = false;
+    state.log.push(`${player.name} skipped a turn on Vacation.`);
+  }
+  state.doubles = 0;
+  state.dice = null;
+  state.phase = 'roll';
+}
+
+export function endTurn<T extends CurrentTurn & Pick<GameState, 'log' | 'turnSerial' | 'dice' | 'doubles'>>(state: T, actor: string): T {
   assertActor(state, actor, 'end'); const next = cloneState(state); const player = currentPlayer(next);
   if (next.doubles > 0 && !player.inJail) next.phase = 'roll';
-  else { do { next.current = (next.current + 1) % next.players.length; } while (next.players[next.current].bankrupt); next.doubles = 0; next.turnSerial++; next.phase = 'roll'; }
+  else startNextTurn(next);
   next.dice = null; return next;
 }

@@ -1,3 +1,4 @@
+import { randomId } from './client/random-id';
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { BoardMap, CardEffect } from './game/types';
@@ -25,8 +26,8 @@ export function CardEditor({ map, onChange }: Props) {
   const deck = map.decks.find((item) => item.id === deckId) ?? map.decks[0];
   const addDeck = () => {
     if (map.decks.length >= 10) return;
-    const id = crypto.randomUUID();
-    onChange({ ...map, decks: [...map.decks, { id, name: 'New deck', cards: [{ id: crypto.randomUUID(), text: 'Collect $50.', effect: { type: 'collect', amount: 50 } }] }] });
+    const id = randomId();
+    onChange({ ...map, decks: [...map.decks, { id, name: 'New deck', cards: [{ id: randomId(), text: 'Collect $50.', effect: { type: 'collect', amount: 50 } }] }] });
     setDeckId(id);
   };
   if (!deck) return <section className="panel card-editor"><h2>Card decks</h2><p className="editor-note">Add a deck to create cards.</p><button className="outline-button" onClick={addDeck}><Plus size={15} /> Add deck</button></section>;
@@ -35,5 +36,5 @@ export function CardEditor({ map, onChange }: Props) {
     const replace = (next: typeof card) => update(deck.cards.map((item, i) => i === index ? next : item));
     const effect = card.effect;
     return <div className="card-entry" key={card.id}><div className="card-entry-head"><strong>Card {String(index + 1).padStart(2, '0')}</strong><button className="icon-button" aria-label={`Delete card ${index + 1}`} onClick={() => update(deck.cards.filter((_, i) => i !== index))}><Trash2 size={15} /></button></div><label>Message<input maxLength={140} value={card.text} onChange={(e) => replace({ ...card, text: e.target.value })} /></label><label>Effect<select value={effect.type} onChange={(e) => replace({ ...card, effect: newEffect(e.target.value as CardEffect['type'], map) })}>{Object.entries(effectLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>{'amount' in effect && <label>Amount<input type="number" min="0" value={effect.amount} onChange={(e) => replace({ ...card, effect: { ...effect, amount: Number(e.target.value) } })} /></label>}{effect.type === 'move-to' && <><label>Destination<select value={effect.spaceId} onChange={(e) => replace({ ...card, effect: { ...effect, spaceId: e.target.value } })}>{map.spaces.map((space) => <option value={space.id} key={space.id}>{space.name}</option>)}</select></label><label className="checkbox-label"><input type="checkbox" checked={effect.collectStart} onChange={(e) => replace({ ...card, effect: { ...effect, collectStart: e.target.checked } })} /> Collect salary if passing Start</label></>}{effect.type === 'move-nearest' && <><label>Destination type<select value={effect.target} onChange={(e) => replace({ ...card, effect: { ...effect, target: e.target.value as 'station' | 'utility' } })}><option value="station">Station</option><option value="utility">Utility</option></select></label><label className="checkbox-label"><input type="checkbox" checked={effect.specialRent} onChange={(e) => replace({ ...card, effect: { ...effect, specialRent: e.target.checked } })} /> Use special rent</label></>}{effect.type === 'move-by' && <label>Spaces (negative moves backward)<input type="number" value={effect.spaces} onChange={(e) => replace({ ...card, effect: { ...effect, spaces: Number(e.target.value) } })} /></label>}{effect.type === 'repairs' && <div className="two-fields"><label>Per house<input type="number" min="0" value={effect.house} onChange={(e) => replace({ ...card, effect: { ...effect, house: Number(e.target.value) } })} /></label><label>Per hotel<input type="number" min="0" value={effect.hotel} onChange={(e) => replace({ ...card, effect: { ...effect, hotel: Number(e.target.value) } })} /></label></div>}</div>;
-  })}</div><button className="outline-button" onClick={() => update([...deck.cards, { id: crypto.randomUUID(), text: 'New card', effect: { type: 'collect', amount: 50 } }])}><Plus size={15} /> Add card</button></section>;
+  })}</div><button className="outline-button" onClick={() => update([...deck.cards, { id: randomId(), text: 'New card', effect: { type: 'collect', amount: 50 } }])}><Plus size={15} /> Add card</button></section>;
 }

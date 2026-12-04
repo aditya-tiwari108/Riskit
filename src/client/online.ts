@@ -2,13 +2,14 @@ import { createClient, type Session } from '@supabase/supabase-js';
 import type { getRoom } from '../server/rooms';
 import { encodeInvitation, parseInvitation } from './invitation-code';
 import { normalizeRoomCode } from '../game/room-code';
+import { randomId } from './random-id';
 
 export type RoomView = Awaited<ReturnType<typeof getRoom>>;
 const url = import.meta.env.VITE_SUPABASE_URL || import.meta.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const localDemo = import.meta.env.DEV && import.meta.env.VITE_RISKIT_LOCAL_DEMO === '1';
 export const onlineConfigured = Boolean(url && key) || localDemo;
-export const supabase = url && key ? createClient(url, key) : null;
+export const supabase = !localDemo && url && key ? createClient(url, key) : null;
 let liveSession: Session | null = null;
 let startingSession: Promise<Session> | undefined;
 supabase?.auth.onAuthStateChange((_event, session) => { liveSession = session; });
@@ -16,7 +17,7 @@ supabase?.auth.onAuthStateChange((_event, session) => { liveSession = session; }
 export async function ensureSession() {
   if (localDemo) {
     let id = localStorage.getItem('riskit-demo-user');
-    if (!id) { id = crypto.randomUUID(); localStorage.setItem('riskit-demo-user', id); }
+    if (!id) { id = randomId(); localStorage.setItem('riskit-demo-user', id); }
     return { access_token: id };
   }
   const client = supabase;
@@ -55,7 +56,7 @@ export function trackRoomTab(roomId: string) {
   let connection: string | undefined;
   let openToken: string | undefined;
   const open = () => {
-    connection ??= crypto.randomUUID();
+    connection ??= randomId();
     const connectionId = connection;
     void ensureSession().then(({ access_token }) => {
       if (connection !== connectionId) return;

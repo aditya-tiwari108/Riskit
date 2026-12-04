@@ -1,6 +1,7 @@
 import type { Sound } from './sound';
 import { ownsSet, type Holdings } from '../game/economy';
 import type { BoardMap } from '../game/types';
+import type { Debt, Player } from '../game/turns';
 
 type CueContext = {
   turnStarted?: boolean;
@@ -38,6 +39,10 @@ export function newlyCompletedPropertySets(map: BoardMap, before: Holdings, afte
     if (owner && owner !== before[space.id]?.owner && ownsSet(map, after, owner, space.setId)) completed.add(space.setId);
   }
   return completed;
+}
+
+export function netCash(player: Pick<Player, 'id' | 'cash'>, debt: Debt | null): number {
+  return player.cash - (debt?.playerId === player.id ? debt.amount : 0);
 }
 
 export function mentionsPlayer(message: string, name: string) {

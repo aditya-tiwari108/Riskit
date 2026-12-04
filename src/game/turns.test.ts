@@ -64,6 +64,23 @@ describe('turn foundations', () => {
     expect(result.vacationPot).toBe(tax);
     expect(result.log.at(-1)).toContain(`${rate}% of cash`);
   });
+  it('skips one turn on Vacation and pays out the optional pot', () => {
+    const game = fresh();
+    game.players[0].position = 16;
+    game.settings.vacationCash = true;
+    game.vacationPot = 125;
+    const landed = roll(game, 'a', [2, 2]);
+    expect(landed.players[0]).toMatchObject({ position: 20, onVacation: true, cash: 1625 });
+    expect(landed.doubles).toBe(0);
+    expect(landed.vacationPot).toBe(0);
+    const next = endTurn(landed, 'a');
+    const skipped = endTurn({ ...next, phase: 'end' }, 'b');
+    expect(skipped.players[skipped.current].id).toBe('b');
+    expect(skipped.log.at(-1)).toBe('A skipped a turn on Vacation.');
+    expect(endTurn({ ...skipped, phase: 'end' }, 'b').current).toBe(0);
+    game.settings.vacationSkipTurn = false;
+    expect(roll(game, 'a', [2, 2]).players[0].onVacation).toBeUndefined();
+  });
   it('uses the room payout for dice and cards that cross Start, including zero', () => {
     const game = fresh();
     game.players[0].position = 38;

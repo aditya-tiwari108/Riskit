@@ -38,17 +38,20 @@ function faceMaterial(value: number) {
   return new MeshStandardMaterial({ map, roughness: .45 });
 }
 
-function createPainter() {
-  const buffer = document.createElement('canvas');
-  const gl = buffer.getContext('webgl2', { antialias: true, alpha: true });
+// Share the CPU-side model and textures. Each visible canvas draws directly with WebGL.
+let model: { geometry: RoundedBoxGeometry; materials: MeshStandardMaterial[] } | undefined;
+
+function createPainter(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: true });
   if (!gl) return null;
-  const renderer = new WebGLRenderer({ canvas: buffer, context: gl, antialias: true, alpha: true });
+  const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true });
   const scene = new Scene();
   const camera = new OrthographicCamera(-.86, .86, .86, -.86, .1, 20);
   camera.position.set(3.1, 4.1, 3.7);
   camera.lookAt(0, 0, 0);
 
-  const die = new Mesh(new RoundedBoxGeometry(1, 1, 1, 5, .17), faces.map(({ value }) => faceMaterial(value)));
+  model ??= { geometry: new RoundedBoxGeometry(1, 1, 1, 5, .17), materials: faces.map(({ value }) => faceMaterial(value)) };
+  const die = new Mesh(model.geometry, model.materials);
   scene.add(die, new HemisphereLight(0xf7f5ff, 0x817b93, 1.3));
   const key = new DirectionalLight(0xfff3e1, 2.3);
   key.position.set(-3, 6, 4);
@@ -57,27 +60,27 @@ function createPainter() {
   scene.add(key, fill);
 
   let size = 0;
-  return (canvas: HTMLCanvasElement, context: CanvasRenderingContext2D, rotation: Quaternion) => {
-    const width = Math.round(canvas.clientWidth * Math.min(window.devicePixelRatio, 2));
-    if (!width || gl.isContextLost()) return false;
-    if (canvas.width !== width || canvas.height !== width) canvas.width = canvas.height = width;
-    if (size !== width) { renderer.setSize(width, width, false); size = width; }
-    die.quaternion.copy(rotation);
-    renderer.render(scene, camera);
-    context.clearRect(0, 0, width, width);
-    context.drawImage(buffer, 0, 0);
-    return true;
+  return {
+    resize(cssWidth: number) {
+      const width = Math.round(cssWidth * Math.min(window.devicePixelRatio, 2));
+      if (width && size !== width) {
+        renderer.setSize(width, width, false);
+        size = width;
+      }
+    },
+    draw(rotation: Quaternion) {
+      if (!size || gl.isContextLost()) return false;
+      die.quaternion.copy(rotation);
+      renderer.render(scene, camera);
+      return true;
+    },
+    dispose() { renderer.dispose(); renderer.forceContextLoss(); },
   };
 }
 
-// Share the scene, textures, and WebGL context across the home, lobby, and game dice.
-let painter: ReturnType<typeof createPainter> | undefined;
-
 export function attachDie(canvas: HTMLCanvasElement, initialValue: number, onPaint: (painted: boolean) => void) {
-  if (painter === undefined) painter = createPainter();
-  const context = canvas.getContext('2d');
-  if (!painter || !context) return null;
-  const paint = painter;
+  const painter = createPainter(canvas);
+  if (!painter) return null;
   const orientation = new Quaternion();
   let request = 0;
   let value = initialValue;
@@ -89,19 +92,20 @@ export function attachDie(canvas: HTMLCanvasElement, initialValue: number, onPai
   const settlePose = () => new Quaternion().setFromAxisAngle(up, yaw)
     .multiply(new Quaternion().setFromUnitVectors(faces.find((face) => face.value === value)!.normal, up));
 
-  function draw() {
+  const draw = () => {
     canvas.style.transform = `translate(${x}%, ${y}%)`;
-    const next = paint(canvas, context!, orientation);
+    const next = painter.draw(orientation);
     if (next !== painted) { painted = next; onPaint(next); }
-  }
+  };
 
-  function animate(duration: number, update: (progress: number) => void) {
+  function animate(duration: number, update: (progress: number, elapsed: number) => void, keepRolling = false) {
     const started = performance.now();
     const step = (time: number) => {
-      const progress = Math.min(1, Math.max(0, (time - started) / duration));
-      update(progress);
+      const elapsed = Math.max(0, time - started);
+      const progress = Math.min(1, elapsed / duration);
+      update(progress, elapsed);
       draw();
-      request = progress < 1 ? requestAnimationFrame(step) : 0;
+      request = progress < 1 || keepRolling ? requestAnimationFrame(step) : 0;
     };
     request = requestAnimationFrame(step);
   }
@@ -124,13 +128,14 @@ export function attachDie(canvas: HTMLCanvasElement, initialValue: number, onPai
       const lift = 40 + Math.random() * 24;
       yaw = direction * (.09 + Math.random() * .25);
       const from = orientation.clone();
-      animate(diceFlightDuration, (time) => {
+      animate(diceFlightDuration, (time, elapsed) => {
         const flight = Math.min(time / .73, 1);
         const bounce = Math.max(0, (time - .73) / .27);
         x = drift * Math.sin(time * 2.3);
         y = -4 * lift * flight * (1 - flight) - 11 * Math.sin(Math.PI * bounce);
-        orientation.setFromAxisAngle(axis, spin * (1 - (1 - time) ** 1.45)).multiply(from);
-      });
+        const waiting = Math.max(0, elapsed - diceFlightDuration) / 1000;
+        orientation.setFromAxisAngle(axis, spin * (1 - (1 - time) ** 1.45) + waiting * 2).multiply(from);
+      }, true);
     } else if (wasRolling) {
       const from = orientation.clone();
       const fromX = x;
@@ -148,9 +153,19 @@ export function attachDie(canvas: HTMLCanvasElement, initialValue: number, onPai
     }
   }
 
-  const observer = new ResizeObserver(draw);
+  const observer = new ResizeObserver(([entry]) => {
+    painter.resize(entry.contentRect.width);
+    draw();
+  });
   observer.observe(canvas);
+  canvas.addEventListener('webglcontextlost', draw);
+  canvas.addEventListener('webglcontextrestored', draw);
   orientation.copy(settlePose());
-  draw();
-  return { sync, dispose() { observer.disconnect(); cancelAnimationFrame(request); } };
+  return { sync, dispose() {
+    observer.disconnect();
+    cancelAnimationFrame(request);
+    canvas.removeEventListener('webglcontextlost', draw);
+    canvas.removeEventListener('webglcontextrestored', draw);
+    painter.dispose();
+  } };
 }

@@ -24,7 +24,7 @@ export interface RoomStore {
 
 const settingsSchema = z.strictObject({
   maxPlayers: z.number().int().min(2).max(8), privateRoom: z.boolean(), allowBots: z.boolean(),
-  doubleSetRent: z.boolean(), vacationCash: z.boolean(), auction: z.boolean(), noRentInJail: z.boolean(),
+  doubleSetRent: z.boolean(), vacationCash: z.boolean(), vacationSkipTurn: z.boolean().optional(), auction: z.boolean(), noRentInJail: z.boolean(),
   mortgage: z.boolean(), evenBuild: z.boolean(), startingCash: z.number().int().min(0).max(1000000), passStartCash: z.number().int().min(0).max(1000000).optional(), randomizeOrder: z.boolean(),
 });
 const nicknameSchema = z.string().trim().min(1).max(30);

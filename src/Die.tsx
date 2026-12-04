@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { pips } from './game/dice';
 
 type DiceSurface = NonNullable<ReturnType<typeof import('./client/dice-renderer').attachDie>>;
 
-export function Die({ value, rolling = false, direction = 1 }: { value: number; rolling?: boolean; direction?: -1 | 1 }) {
+export const Die = memo(function Die({ value, rolling = false, direction = 1 }: { value: number; rolling?: boolean; direction?: -1 | 1 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const surface = useRef<DiceSurface | null>(null);
   const latest = useRef({ value, rolling, direction });
@@ -36,4 +36,4 @@ export function Die({ value, rolling = false, direction = 1 }: { value: number; 
       {Array.from({ length: 9 }, (_, spot) => <span key={spot} className={pips[value].includes(spot) ? 'pip' : ''} />)}
     </span>}
   </span>;
-}
+});

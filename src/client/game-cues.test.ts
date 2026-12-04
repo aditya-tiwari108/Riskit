@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { classicMap } from '../game/classic-map';
-import { mentionsPlayer, newlyCompletedPropertySets, outcomeCue } from './game-cues';
+import { mentionsPlayer, netCash, newlyCompletedPropertySets, outcomeCue } from './game-cues';
 
 it('gives rent its own landing cue even when the player collected salary en route', () => {
   const landing = [
@@ -42,4 +42,12 @@ it('identifies newly completed two- and three-property sets once', () => {
   expect(newlyCompletedPropertySets(classicMap, {}, partial).size).toBe(0);
   expect(newlyCompletedPropertySets(classicMap, partial, complete)).toEqual(new Set(['umber', 'sky']));
   expect(newlyCompletedPropertySets(classicMap, complete, { ...complete, orchard: { ...owned, mortgaged: true } }).size).toBe(0);
+});
+
+it('shows the outstanding shortfall only for the player who owes the bill', () => {
+  const debt = { playerId: 'a', creditorId: 'b', amount: 200, reason: 'in rent', resume: 'end', toVacation: false } as const;
+  expect(netCash({ id: 'a', cash: 50 }, debt)).toBe(-150);
+  expect(netCash({ id: 'a', cash: 250 }, debt)).toBe(50);
+  expect(netCash({ id: 'b', cash: 50 }, debt)).toBe(50);
+  expect(netCash({ id: 'a', cash: 50 }, null)).toBe(50);
 });

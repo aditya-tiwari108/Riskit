@@ -167,7 +167,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .room-icon-button:hover{background:var(--raised);color:var(--ink)}
 .chat-messages{flex:1;min-height:120px;overflow:auto;overscroll-behavior:contain}
 .chat-messages>.muted{font-size:12px}
-.chat-message{margin:0 0 12px;overflow-wrap:anywhere;font-size:13px;line-height:1.35}
+.chat-message{display:flex;align-items:flex-start;gap:7px;margin:0 0 10px;overflow-wrap:anywhere;font-size:13px;line-height:1.35}
+.chat-message.mine{flex-direction:row-reverse}
+.chat-message .player-avatar{--avatar-size:24px;flex:none;margin-top:3px}
+.chat-bubble{min-width:0;max-width:calc(100% - 31px);padding:6px 9px;border:1px solid var(--line);border-radius:4px 10px 10px 10px;background:var(--raised)}
+.mine .chat-bubble{border-top-left-radius:10px;border-top-right-radius:4px;background:color-mix(in srgb,var(--raised) 94%,var(--accent))}
 .chat-message strong{color:#a8cbf0;font-size:12px}.chat-message.mine strong{color:#eecb98}
 .chat-message p{color:var(--ink);white-space:pre-wrap;margin-top:3px}
 .chat-compose{display:flex;align-items:center;gap:4px;margin-top:12px;border:1px solid var(--line);border-radius:8px;background:var(--raised)}
@@ -217,7 +221,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 /* Trade composition lives above the board; pending offers remain in the sidebar. */
 .sidebar-heading .primary{min-height:36px;padding:8px 13px;font-size:13px}
-.trade-pending{margin-top:12px;color:var(--ink);font-size:13px}.trade-pending p{margin:0}.trade-pending .trade-summary{margin-top:8px;font-size:12px}.trade-pending .trade-summary p+p{margin-top:7px}.trade-pending .inline-actions{margin-top:10px}
+.owned-icon{display:grid;place-items:center;width:20px;height:20px;flex:none;color:var(--accent)}
+.owned-icon svg{width:15px;height:15px}
+.trade-pending{margin-top:12px;padding:10px;border-radius:7px;background:var(--raised);font-size:13px}
+.trade-parties{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 15px minmax(0,1fr);gap:7px}
+.trade-parties>svg{color:var(--muted)}
+.trade-party{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.trade-party .player-avatar{--avatar-size:20px;flex:none}
+.trade-pending .trade-result{margin:6px 0 0}
+.trade-pending .inline-actions{margin-top:10px;flex-wrap:wrap}
+.trade-pending .inline-actions button{padding:6px 10px;min-height:31px;font-size:12px}
+.trade-dialog .trade-summary{margin-top:12px}
+.trade-dialog .trade-summary p+p{margin-top:6px}
 .trade-dialog{width:min(650px,calc(100vw - 32px));max-height:min(760px,calc(100dvh - 32px));padding:22px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);box-shadow:0 24px 80px #0009;overflow:auto;overscroll-behavior:contain}
 .trade-dialog::backdrop{background:#080611bd;backdrop-filter:blur(3px)}
 .auction-dialog {
@@ -265,6 +280,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .trade-review-dialog{width:min(430px,calc(100vw - 32px))}.trade-review-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}.trade-wait,.trade-reviewing,.trade-result{font-size:12px;line-height:1.4;color:var(--muted);margin-top:10px}.trade-reviewing{color:var(--accent)}.trade-pending>.outline-button,.trade-pending>.primary{margin-top:10px;padding:8px 12px;font-size:12px;min-height:36px}
 .game-tile.corner,.tile.corner{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;text-align:center}.game-tile.corner .tile-color,.tile.corner .tile-color{display:none}.game-tile.corner .tile-icon,.tile.corner .tile-icon{flex:0 0 auto}.game-tile.corner .tile-name,.tile.corner .tile-name{margin:0;max-width:100%;text-align:center}
 .player-row{position:relative;isolation:isolate}.cash-impact{position:absolute;inset:0;border-radius:7px;pointer-events:none;animation:cash-flash 1.5s ease-out forwards}.cash-impact.loss{--cash-color:#ff797c;--cash-flash:#e34a5744}.cash-impact.gain{--cash-color:#9ff080;--cash-flash:#52d77933}.cash-impact>span{position:absolute;right:0;top:4px;color:var(--cash-color);font-weight:800;font-size:15px;text-shadow:0 2px 4px #000b;white-space:nowrap;animation:cash-rise 1.5s ease-out forwards}
+.player-row b.cash-negative{color:#ff9496}
 @keyframes cash-flash{0%{background:var(--cash-flash)}70%,100%{background:transparent}}
 @keyframes cash-rise{0%{opacity:0;transform:translateY(4px)}15%{opacity:1}70%{opacity:1}100%{opacity:0;transform:translateY(-25px)}}
 @media(prefers-reduced-motion:reduce){.cash-impact{animation:none;background:var(--cash-flash)}.cash-impact>span{animation:none;transform:translateY(-12px)}}
@@ -282,6 +298,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   padding-block: 6px;
 }
 .roll-display { display: grid; place-items: center; }
+.dice-slot { display: grid; place-items: center; }
 .game-center .center-dice { margin: 0 auto; padding: 0; align-items: center; gap: clamp(4px, 1.25cqw, 13px); }
 .game-center .die-scene { --die-size: clamp(55px, 16.5cqw, 164px); }
 .lobby-board .die-scene { --die-size: clamp(44px, 14.5cqw, 144px); }

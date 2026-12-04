@@ -1,11 +1,16 @@
 import type { RoomView } from './online';
 import { mortgageError, mortgageValue, unmortgageCost } from '../game/economy';
-import { buyProperty } from '../game/turns';
+import { buyProperty, endTurn } from '../game/turns';
 
 type VisibleGame = NonNullable<RoomView['state']>;
 
 export function previewPurchase(game: VisibleGame, actor: string): VisibleGame | null {
   try { return buyProperty(game, actor); }
+  catch { return null; }
+}
+
+export function previewEndTurn(game: VisibleGame, actor: string): VisibleGame | null {
+  try { return endTurn(game, actor); }
   catch { return null; }
 }
 

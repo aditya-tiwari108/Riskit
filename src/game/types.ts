@@ -45,6 +45,7 @@ export type GameSettings = {
   allowBots: boolean;
   doubleSetRent: boolean;
   vacationCash: boolean;
+  vacationSkipTurn?: boolean;
   auction: boolean;
   noRentInJail: boolean;
   mortgage: boolean;
@@ -56,7 +57,7 @@ export type GameSettings = {
 
 export const defaultSettings: GameSettings = {
   maxPlayers: 4, privateRoom: true, allowBots: false, doubleSetRent: true,
-  vacationCash: false, auction: true, noRentInJail: false, mortgage: true,
+  vacationCash: false, vacationSkipTurn: true, auction: true, noRentInJail: false, mortgage: true,
   evenBuild: true, startingCash: 1500, randomizeOrder: true,
 };
 

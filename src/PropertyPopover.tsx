@@ -175,7 +175,7 @@ function SpaceNote({ space, map, settings }: { space: Space; map: BoardMap; sett
     : space.type === 'card' ? `Draw a card from ${map.decks.find((deck) => deck.id === space.deckId)?.name ?? 'this deck'}.`
     : space.type === 'go-to-jail' ? 'Go directly to jail.'
     : space.type === 'jail' ? 'Visiting players carry on with their turn.'
-    : space.type === 'parking' && settings.vacationCash ? 'Collect the vacation pot when you land here.'
+    : space.type === 'parking' ? [settings.vacationSkipTurn && 'Miss your next turn when you land here.', settings.vacationCash && 'Collect the pot from taxes and bank payments.'].filter(Boolean).join(' ') || 'Take a break here until your next turn.'
     : null;
   return note && <p className="deed-space-note">{note}</p>;
 }

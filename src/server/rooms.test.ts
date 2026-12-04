@@ -26,6 +26,26 @@ class MemoryStore implements RoomStore {
   }
 }
 
+it('moves Manchester and $300 together when a bot accepts an offer', async () => {
+  const store = new MemoryStore();
+  const { room } = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: { ...defaultSettings, allowBots: true, randomizeOrder: false } });
+  await addBot(store, 'host', room.id, 'Bot', crypto.randomUUID());
+  const started = await startRoom(store, 'host', room.id, crypto.randomUUID());
+  const bot = started.seats.find((seat) => seat.isBot)!;
+  const host = started.yourSeatId!;
+  store.room!.state!.holdings.cedar.owner = bot.id;
+  const offered = await actInRoom(store, 'host', room.id, started.version, crypto.randomUUID(), {
+    type: 'propose-trade', offer: { to: bot.id, giveCash: 300, receiveCash: 0, giveProperties: [], receiveProperties: ['cedar'], giveCards: [], receiveCards: [] },
+  });
+  expect(offered.state?.trade?.receiveProperties).toEqual(['cedar']);
+  const accepted = await continueBots(store, 'host', room.id, offered.version, crypto.randomUUID());
+  expect(accepted.state?.lastTrade).toEqual({ from: host, to: bot.id, status: 'accepted' });
+  expect(accepted.state?.holdings.cedar.owner).toBe(host);
+  expect(accepted.state?.players.map((player) => player.cash)).toEqual([1200, 1800]);
+  await expect(continueBots(store, 'host', room.id, offered.version, crypto.randomUUID())).rejects.toThrow('room changed');
+  expect((await getRoom(store, 'host', room.id)).state).toMatchObject({ holdings: { cedar: { owner: host } }, players: [{ cash: 1200 }, { cash: 1800 }] });
+});
+
 it('joins a private room by its short code and rejects incorrect codes', async () => {
   const store = new MemoryStore();
   const created = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: defaultSettings });
