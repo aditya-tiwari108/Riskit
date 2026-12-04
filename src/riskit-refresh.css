@@ -179,8 +179,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .chat-compose button{width:39px;height:39px;display:grid;place-items:center;border:0;background:transparent;color:var(--accent);border-radius:6px}
 .chat-compose button:disabled{opacity:.4}
 .lobby-board .lobby-side{max-width:none}
-@media(max-width:1050px){.game-layout,.lobby-layout{grid-template-columns:minmax(0,1fr) minmax(235px,300px)}.board-column,.lobby-board{grid-column:1;grid-row:1}.game-sidebar,.lobby-panels{grid-column:2;grid-row:1}.room-left{grid-column:1/-1;grid-row:2;min-height:0}.chat-panel{height:320px;flex:none}}
-@media(max-width:720px){.online-page{padding:10px 10px 35px}.game-layout,.lobby-layout{grid-template-columns:1fr}.board-column,.lobby-board,.game-sidebar,.lobby-panels,.room-left{grid-column:1;grid-row:auto}.board-column,.lobby-board{grid-row:1}.room-left{grid-row:3}.chat-panel{height:300px}.game-sidebar,.lobby-panels{grid-row:2}}
 
 /* The owner's color occupies the outside price end of a purchased space. */
 .game-tile .tile-owner-band{position:absolute;z-index:2;background:linear-gradient(145deg,color-mix(in srgb,var(--owner-color) 86%,white),var(--owner-color));border-radius:7px;box-shadow:inset 0 1px 9px #ffffff30,0 2px 6px #0004;pointer-events:none}

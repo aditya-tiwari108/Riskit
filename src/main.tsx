@@ -19,6 +19,7 @@ import './style.css';
 import './riskit-refresh.css';
 import './map-studio.css';
 import './board-layout.css';
+import './room-responsive.css';
 
 type View = 'home' | 'editor' | 'online' | 'browse';
 const clone = <T,>(item: T): T => structuredClone(item);

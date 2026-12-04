@@ -5,17 +5,17 @@ import type { RoomView } from './client/online';
 import { PlayerAvatar } from './PlayerAvatar';
 import { tokenColors, tokens } from './game/tokens';
 
-type Props = { room: RoomView; send: (message: string) => Promise<boolean>; controls: ReactNode; canChat?: boolean };
+type Props = { room: RoomView; send: (message: string) => Promise<boolean>; controls?: ReactNode; canChat?: boolean; compact?: boolean; active?: boolean };
 
-export function RoomChat({ room, send, controls, canChat = true }: Props) {
+export function RoomChat({ room, send, controls, canChat = true, compact = false, active = true }: Props) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const latestMessage = room.chat.at(-1)?.id;
   const colors = tokenColors(room.seats);
-  useEffect(() => { const list = end.current?.parentElement; if (list) list.scrollTop = list.scrollHeight; }, [latestMessage]);
+  useEffect(() => { const list = end.current?.parentElement; if (active && list) list.scrollTop = list.scrollHeight; }, [latestMessage, active]);
   return <section className="panel chat-panel" aria-label="Room chat">
-    <div className="chat-heading"><h2>Chat</h2>{controls}</div>
+    {!compact && <div className="chat-heading"><h2>Chat</h2>{controls}</div>}
     <div className="chat-messages" role="log">{room.chat.length === 0 ? <p className="muted">No messages yet.</p> : room.chat.map((message) => (
       <div className={`chat-message${message.seatId === room.yourSeatId ? ' mine' : ''}`} key={message.id}>
         <PlayerAvatar color={colors.get(message.seatId) ?? tokens[0].color} />
