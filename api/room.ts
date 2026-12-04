@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, leaveLobby, listPublicRooms, removeBot, RoomCreationLimit, selectToken, sendChat, startRoom, updateLobby } from '../src/server/rooms.ts';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, leaveRoom, listPublicRooms, removeBot, RoomCreationLimit, selectToken, sendChat, startRoom, updateLobby } from '../src/server/rooms.ts';
 import { SupabaseRoomStore } from '../src/server/supabase-store.ts';
 import { handleMapRequest, mapRequests } from '../src/server/map-library.ts';
 import { supabaseMaps } from '../src/server/supabase-maps.ts';
@@ -14,7 +14,7 @@ const bodySchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('get'), roomId: uuid }),
   z.strictObject({ type: z.literal('chat'), roomId: uuid, requestId: uuid, text: z.string().min(1).max(300) }),
   z.strictObject({ type: z.literal('list') }),
-  z.strictObject({ type: z.literal('leave-lobby'), roomId: uuid }),
+  z.strictObject({ type: z.literal(['leave-lobby', 'leave-room']), roomId: uuid }),
   z.strictObject({ type: z.literal('add-bot'), roomId: uuid, name: z.string(), requestId: uuid }),
   z.strictObject({ type: z.literal('remove-bot'), roomId: uuid, seatId: uuid, requestId: uuid }),
   z.strictObject({ type: z.literal('update-lobby'), roomId: uuid, version: z.number().int().min(0), requestId: uuid, settings: z.unknown(), map: z.unknown() }),
@@ -53,7 +53,7 @@ export default {
         case 'get': return json(await getRoom(store, user, payload.roomId));
         case 'chat': return json(await sendChat(store, user, payload.roomId, payload.requestId, payload.text));
         case 'list': return json(await listPublicRooms(store));
-        case 'leave-lobby': return json(await leaveLobby(store, user, payload.roomId));
+        case 'leave-lobby': case 'leave-room': return json(await leaveRoom(store, user, payload.roomId));
         case 'add-bot': return json(await addBot(store, user, payload.roomId, payload.name, payload.requestId));
         case 'remove-bot': return json(await removeBot(store, user, payload.roomId, payload.seatId, payload.requestId));
         case 'update-lobby': return json(await updateLobby(store, user, payload.roomId, payload.version, payload.requestId, payload));

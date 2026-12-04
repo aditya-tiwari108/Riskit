@@ -9,7 +9,8 @@ export class SupabaseRoomStore implements RoomStore {
   async create(room: StoredRoom) {
     const { error } = await this.db.rpc('riskit_create_room', { p_room: room });
     if (error?.code === '23505') throw new RoomIdConflict();
-    if (error?.code === 'P0001' && error.message === 'Room creation limit reached') throw new RoomCreationLimit();
+    if (error?.code === 'P0001' && error.message === 'No inactive room to recycle') throw new RoomCreationLimit();
+    if (error?.code === 'P0001' && error.message === 'Room creation limit reached') throw new RoomCreationLimit('daily');
     if (error) throw new Error('Could not create the room.');
   }
 
@@ -30,8 +31,8 @@ export class SupabaseRoomStore implements RoomStore {
     if (error || !data) throw new Error('Room unavailable or invitation invalid.');
     return data as StoredRoom;
   }
-  async leaveLobby(id: string, userId: string): Promise<void> {
-    const { error } = await this.db.rpc('riskit_leave_lobby', { p_room_id: id, p_user_id: userId });
+  async leaveRoom(id: string, userId: string): Promise<void> {
+    const { error } = await this.db.rpc('riskit_leave_room', { p_room_id: id, p_user_id: userId });
     if (error) throw new Error('Could not leave the room.');
   }
 

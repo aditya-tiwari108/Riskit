@@ -7,7 +7,7 @@ import { newRoomCode, normalizeRoomCode } from '../game/room-code.ts';
 import { advanceBots, applyCommand, parseGameCommand, publicGameState } from './commands.ts';
 import { tokens, type TokenId } from '../game/tokens.ts';
 
-export type Seat = { id: string; userId: string | null; name: string; isBot: boolean; token?: TokenId };
+export type Seat = { id: string; userId: string | null; name: string; isBot: boolean; token?: TokenId; away?: boolean };
 export type ChatMessage = { id: string; seatId: string; name: string; text: string; createdAt: string };
 export type StoredRoom = { id: string; hostId: string; inviteHash: string; settings: GameSettings; map: BoardMap; status: 'lobby' | 'playing'; seats: Seat[]; state: GameState | null; version: number; chat?: ChatMessage[] };
 export type PublicRoom = { id: string; hostName: string; mapName: string; players: number; maxPlayers: number };
@@ -17,7 +17,7 @@ export interface RoomStore {
   create(room: StoredRoom): Promise<void>;
   load(id: string): Promise<StoredRoom | null>;
   join(id: string, userId: string, name: string, inviteHash: string | null): Promise<StoredRoom>;
-  leaveLobby(id: string, userId: string): Promise<void>;
+  leaveRoom(id: string, userId: string): Promise<void>;
   listPublic(): Promise<PublicRoom[]>;
   compareAndSwap(id: string, expectedVersion: number, next: StoredRoom, requestId: string): Promise<'saved' | 'conflict' | 'duplicate'>;
 }
@@ -40,17 +40,18 @@ async function idFromCode(code: string): Promise<string> {
 
 export class RoomIdConflict extends Error {}
 export class RoomCreationLimit extends Error {
-  constructor() {
-    super('You’ve reached the limit of 10 rooms in 24 hours. You can still join an existing room.');
+  constructor(reason: 'active' | 'daily' = 'active') {
+    super(reason === 'active' ? 'Your rooms are all in use. Leave one before starting another.'
+      : 'You’ve reached the limit of 10 rooms in 24 hours. You can still join an existing room.');
   }
 }
 function requireMember(room: StoredRoom | null, userId: string): { room: StoredRoom; seat: Seat } {
-  const seat = room?.seats.find((item) => item.userId === userId && !item.isBot);
+  const seat = room?.seats.find((item) => item.userId === userId && !item.isBot && !item.away);
   if (!room || !seat) throw new Error('Room not found or access denied.');
   return { room, seat };
 }
 function safeRoom(room: StoredRoom, userId: string) {
-  return { id: room.id, yourSeatId: room.seats.find((seat) => seat.userId === userId)?.id, hostSeatId: room.seats.find((seat) => seat.userId === room.hostId)?.id, settings: room.settings, map: room.map, status: room.status, seats: room.seats.map(({ id, name, isBot, token }) => ({ id, name, isBot, token })), state: room.state ? publicGameState(room.state) : null, version: room.version, serverTime: Date.now(), chat: room.chat ?? [] };
+  return { id: room.id, yourSeatId: room.seats.find((seat) => seat.userId === userId)?.id, hostSeatId: room.seats.find((seat) => seat.userId === room.hostId)?.id, settings: room.settings, map: room.map, status: room.status, seats: room.seats.map(({ id, name, isBot, token, away }) => ({ id, name, isBot, token, away })), state: room.state ? publicGameState(room.state) : null, version: room.version, serverTime: Date.now(), chat: room.chat ?? [] };
 }
 
 export async function createRoom(store: RoomStore, userId: string, input: { name: unknown; map: unknown; settings: unknown }) {
@@ -115,10 +116,8 @@ export async function sendChat(store: RoomStore, userId: string, id: string, req
   throw new Error('The room changed. Please try sending again.');
 }
 
-export async function leaveLobby(store: RoomStore, userId: string, id: string) {
-  const { room } = requireMember(await store.load(id), userId);
-  if (room.status !== 'lobby') throw new Error('The game has already started.');
-  await store.leaveLobby(id, userId);
+export async function leaveRoom(store: RoomStore, userId: string, id: string) {
+  await store.leaveRoom(id, userId);
   return { left: true };
 }
 

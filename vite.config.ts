@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import { MemoryRoomStore } from './src/server/memory-store';
 import { memoryMaps } from './src/server/memory-maps.ts';
 import { handleMapRequest, mapRequestSchema } from './src/server/map-library.ts';
-import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, leaveLobby, listPublicRooms, removeBot, selectToken, sendChat, startRoom, updateLobby } from './src/server/rooms';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, leaveRoom, listPublicRooms, removeBot, selectToken, sendChat, startRoom, updateLobby } from './src/server/rooms';
 
 // This opt-in development middleware is never part of the production application.
 export default defineConfig({
@@ -32,7 +32,7 @@ export default defineConfig({
             case 'get': result = await getRoom(store, user, body.roomId); break;
             case 'chat': result = await sendChat(store, user, body.roomId, body.requestId, body.text); break;
             case 'list': result = await listPublicRooms(store); break;
-            case 'leave-lobby': result = await leaveLobby(store, user, body.roomId); break;
+            case 'leave-lobby': case 'leave-room': result = await leaveRoom(store, user, body.roomId); break;
             case 'add-bot': result = await addBot(store, user, body.roomId, body.name, body.requestId); break;
             case 'remove-bot': result = await removeBot(store, user, body.roomId, body.seatId, body.requestId); break;
             case 'update-lobby': result = await updateLobby(store, user, body.roomId, body.version, body.requestId, body); break;

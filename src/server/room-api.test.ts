@@ -28,6 +28,11 @@ it('explains the room limit without exposing other database errors', async () =>
   expect(await limited.json()).toEqual({ error: 'You’ve reached the limit of 10 rooms in 24 hours. You can still join an existing room.' });
   expect(rpc).toHaveBeenCalledTimes(1);
 
+  rpc.mockResolvedValueOnce({ error: { code: 'P0001', message: 'No inactive room to recycle' } });
+  const allActive = await create();
+  expect(allActive.status).toBe(429);
+  expect(await allActive.json()).toEqual({ error: 'Your rooms are all in use. Leave one before starting another.' });
+
   rpc.mockResolvedValueOnce({ error: { code: 'P0001', message: 'Unexpected database detail' } });
   const unexpected = await create();
   expect(await unexpected.json()).toEqual({ error: 'Could not create the room.' });

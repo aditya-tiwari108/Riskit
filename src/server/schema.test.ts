@@ -2,21 +2,27 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { expect, it } from 'vitest';
 
-it('enforces room privacy and atomic join/version checks in PostgreSQL', async () => {
-  const db = new PGlite();
-  const host = '10000000-0000-4000-8000-000000000001';
-  const guest = '10000000-0000-4000-8000-000000000002';
-  const outsider = '10000000-0000-4000-8000-000000000003';
-  const roomId = '20000000-0000-4000-8000-000000000001';
-  const requestId = '30000000-0000-4000-8000-000000000001';
-  try {
-    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth;
+const host = '10000000-0000-4000-8000-000000000001';
+const guest = '10000000-0000-4000-8000-000000000002';
+const outsider = '10000000-0000-4000-8000-000000000003';
+const roomId = '20000000-0000-4000-8000-000000000001';
+const roomFixture = (id: string) => ({ id, hostId: host, inviteHash: 'secret-hash', status: 'lobby', version: 0, settings: { privateRoom: true, maxPlayers: 2 }, map: {}, state: null, seats: [{ id: '40000000-0000-4000-8000-000000000001', userId: host, name: 'Host', isBot: false, away: undefined as boolean | undefined }] });
+
+async function initializeRooms(db: PGlite) {
+  await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth;
       create table auth.users (id uuid primary key);
       create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
       grant usage on schema auth to authenticated;
       insert into auth.users values ('${host}'), ('${guest}'), ('${outsider}');`);
-    await db.exec(readFileSync('supabase/schemas/rooms.sql', 'utf8'));
-    const room = { id: roomId, hostId: host, inviteHash: 'secret-hash', status: 'lobby', version: 0, settings: { privateRoom: true, maxPlayers: 2 }, map: {}, state: null, seats: [{ id: '40000000-0000-4000-8000-000000000001', userId: host, name: 'Host', isBot: false }] };
+  await db.exec(readFileSync('supabase/schemas/rooms.sql', 'utf8'));
+}
+
+it('enforces room privacy and atomic join/version checks in PostgreSQL', async () => {
+  const db = new PGlite();
+  const requestId = '30000000-0000-4000-8000-000000000001';
+  try {
+    await initializeRooms(db);
+    const room = roomFixture(roomId);
     await db.exec('set role service_role');
     await db.query('select public.riskit_create_room($1::jsonb)', [JSON.stringify(room)]);
     const listing = await db.query<{ rooms: unknown[] }>('select public.riskit_list_public_rooms() as rooms');
@@ -47,5 +53,44 @@ it('enforces room privacy and atomic join/version checks in PostgreSQL', async (
     await db.exec(`set request.jwt.claim.sub = '${outsider}'`);
     expect((await db.query('select * from public.riskit_updates')).rows).toHaveLength(0);
     await expect(db.query('select public.riskit_join_room($1::uuid,$2::uuid,$3,$4)', [roomId, outsider, 'Outsider', 'secret-hash'])).rejects.toThrow();
+    await expect(db.query('select public.riskit_leave_room($1::uuid,$2::uuid)', [roomId, guest])).rejects.toThrow();
+    await db.exec('reset role; set role service_role');
+    await expect(db.query('select public.riskit_leave_room($1::uuid,$2::uuid)', [roomId, outsider])).rejects.toThrow();
+    await db.query('select public.riskit_leave_room($1::uuid,$2::uuid)', [roomId, host]);
+    const paused = await db.query<{ room: typeof room }>('select room from public.riskit_rooms where id=$1::uuid', [roomId]);
+    expect(paused.rows[0].room.seats[0].away).toBe(true);
+    expect(paused.rows[0].room.seats[1].away).toBeUndefined();
+    const returned = await db.query<{ room: typeof room }>('select public.riskit_join_room($1::uuid,$2::uuid,$3,$4) as room', [roomId, host, 'Host', 'secret-hash']);
+    expect(returned.rows[0].room.seats[0].id).toBe(room.seats[0].id);
+    expect(returned.rows[0].room.seats[0].away).toBeUndefined();
+    await db.query('select public.riskit_leave_room($1::uuid,$2::uuid)', [roomId, guest]);
+    await db.query('select public.riskit_leave_room($1::uuid,$2::uuid)', [roomId, host]);
+    await db.query('select public.riskit_leave_room($1::uuid,$2::uuid)', [roomId, host]);
+    expect((await db.query('select id from public.riskit_rooms where id=$1::uuid', [roomId])).rows).toHaveLength(0);
+    expect((await db.query('select room_id from public.riskit_members where room_id=$1::uuid', [roomId])).rows).toHaveLength(0);
+    expect((await db.query('select room_id from public.riskit_updates where room_id=$1::uuid', [roomId])).rows).toHaveLength(0);
+  } finally { await db.close(); }
+}, 30000);
+
+it('recycles one oldest unused room per creation and protects active games', async () => {
+  const db = new PGlite();
+  const id = (n: number) => `20000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const create = (n: number) => db.query('select public.riskit_create_room($1::jsonb)', [JSON.stringify(roomFixture(id(n)))]);
+  try {
+    await initializeRooms(db);
+    await db.exec(readFileSync('supabase/migrations/20261204062300_room_lifecycle.sql', 'utf8'));
+    await db.exec('set role service_role');
+    for (let n = 1; n <= 10; n++) {
+      await create(n);
+      await db.query("update public.riskit_rooms set created_at = now() - $2::integer * interval '1 minute' where id = $1::uuid", [id(n), 30 - n]);
+    }
+    await db.query('select public.riskit_join_room($1::uuid,$2::uuid,$3,$4)', [id(1), guest, 'Guest', 'secret-hash']);
+    await db.query(`update public.riskit_rooms set room = jsonb_set(room, '{status}', '"playing"') where id=$1::uuid`, [id(2)]);
+    await create(11);
+    const after = (await db.query<{ id: string }>('select id from public.riskit_rooms order by id')).rows.map((row) => row.id);
+    expect(after).toEqual([1, 2, 4, 5, 6, 7, 8, 9, 10, 11].map(id));
+    await db.exec(`update public.riskit_rooms set room = jsonb_set(room, '{status}', '"playing"'), updated_at = now()`);
+    await expect(create(12)).rejects.toThrow('No inactive room to recycle');
+    expect((await db.query('select id from public.riskit_rooms')).rows).toHaveLength(10);
   } finally { await db.close(); }
 }, 30000);
