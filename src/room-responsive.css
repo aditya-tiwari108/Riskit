@@ -61,6 +61,19 @@
   background: var(--accent);
   box-shadow: 0 0 0 2px var(--surface);
 }
+.incoming-trade {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 9px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.incoming-trade .player-avatar { --avatar-size: 24px; }
+.incoming-trade strong { font-size: .8rem; line-height: 1.2; }
+.incoming-trade .primary { min-height: 44px; padding: 6px 9px; font-size: .75rem; }
 
 .room-drawer {
   width: min(390px, calc(100% - 24px));
@@ -100,6 +113,9 @@ html:has(.room-drawer:modal) { overflow: hidden; }
 .room-drawer-options .invite-controls input { width: 100%; min-width: 0; flex: 1 1 132px; }
 .room-drawer-options .room-tools { justify-content: flex-end; }
 .room-drawer .sidebar-heading .primary { margin-inline-start: auto; }
+.room-drawer-activity .game-log { background: transparent; border: 0; box-shadow: none; padding: 0; }
+.room-drawer-activity .game-log p { overflow-wrap: anywhere; line-height: 1.5; font-size: .85rem; }
+.room-drawer-activity .game-log p:last-child { border-bottom: 0; }
 
 @media (orientation: portrait) {
   html:has(.online-page:is([data-room-layout="tablet"], [data-room-layout="phone"])) { scrollbar-gutter: stable; }
@@ -152,10 +168,22 @@ html:has(.room-drawer:modal) { overflow: hidden; }
 .phone-sidebar-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .phone-sidebar-tabs button { min-width: 0; min-height: 44px; padding: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: .78rem; font-weight: 700; overflow-wrap: anywhere; }
 .phone-sidebar-tabs button[aria-pressed="true"] { background: var(--raised); color: var(--ink); }
-.online-page[data-room-layout="phone"] .game-sidebar .game-log { display: block; }
 .online-page[data-room-layout="phone"] .game-sidebar-panels[data-sidebar-tab="players"] > [data-sidebar-panel]:not([data-sidebar-panel="players"]),
 .online-page[data-room-layout="phone"] .game-sidebar-panels[data-sidebar-tab="properties"] > [data-sidebar-panel]:not([data-sidebar-panel="properties"]),
-.online-page[data-room-layout="phone"] .game-sidebar-panels[data-sidebar-tab="activity"] > [data-sidebar-panel]:not([data-sidebar-panel="activity"]) { display: none; }
+.online-page[data-room-layout="phone"] .game-sidebar-panels[data-sidebar-tab="trades"] > [data-sidebar-panel]:not([data-sidebar-panel="trades"]) { display: none; }
+.online-page:is([data-room-layout="tablet"], [data-room-layout="phone"]) .trade-panel button { min-height: 44px; }
+.online-page[data-room-layout="phone"] .trade-dialog {
+  max-height: calc(100dvh - 16px);
+  padding: 12px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+.online-page[data-room-layout="phone"] .trade-dialog header { justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.online-page[data-room-layout="phone"] .trade-dialog h2 { overflow-wrap: anywhere; }
+.online-page[data-room-layout="phone"] .trade-close { position: static; flex: none; width: 44px; height: 44px; }
+.online-page[data-room-layout="phone"] .trade-columns { gap: 10px; }
+.online-page[data-room-layout="phone"] .trade-columns > section { padding: 10px; }
+.online-page[data-room-layout="phone"] .trade-dialog :is(.trade-player, .trade-item, .primary, .outline-button, .trade-cash-value input) { min-height: 44px; }
+.online-page[data-room-layout="phone"] .trade-cash-value input { font-size: 16px; }
+.online-page[data-room-layout="phone"] .trade-item span { overflow-wrap: anywhere; }
 .online-page[data-room-layout="phone"] :is(.game-sidebar .player-row, .owned-list button) { min-height: 44px; }
 .online-page[data-room-layout="phone"] .appearance-picker { min-height: 0; aspect-ratio: 1; padding: 14px; }
 .online-page[data-room-layout="phone"] .appearance-controls h1 { margin-bottom: 14px; }
@@ -163,6 +191,14 @@ html:has(.room-drawer:modal) { overflow: hidden; }
 .online-page[data-room-layout="phone"] .appearance-actions { margin-top: 14px; flex-wrap: wrap; }
 
 @media (orientation: landscape) and (width >= 460px) {
+  .online-page[data-room-layout="phone"] .trade-dialog {
+    width: min(650px, calc(100vw - 24px));
+    margin: auto;
+    border-radius: 12px;
+  }
+  .online-page[data-room-layout="phone"] .trade-dialog.is-picking { width: min(360px, calc(100vw - 24px)); }
+  .online-page[data-room-layout="phone"] .trade-review-dialog { width: min(430px, calc(100vw - 24px)); }
+  .online-page[data-room-layout="phone"] .trade-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .online-page[data-room-layout="phone"] :is(.game-sidebar, .lobby-panels) {
     max-height: var(--room-height);
     overflow-y: auto;

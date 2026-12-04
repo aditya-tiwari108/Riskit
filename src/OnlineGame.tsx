@@ -1,8 +1,8 @@
 import { randomId } from './client/random-id';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, Copy, Dices, Ellipsis, Gavel, House, Hotel, MessageCircle, Play, Plus, RefreshCw, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
-import { invitation, roomRequest, supabase, type RoomView } from './client/online';
+import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, Copy, Dices, Ellipsis, Gavel, History, House, Hotel, MessageCircle, Play, Plus, RefreshCw, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
+import { invitation, RoomConnectionError, roomConnectionMessage, roomRequest, supabase, type RoomView } from './client/online';
 import { TileBackdrop, TileFace, tilePrice } from './TileFace';
 import { TileIcon } from './TileIcon';
 import { FlagBadge } from './FlagBadge';
@@ -24,7 +24,7 @@ import { cardPath, jailPath, newLogEntries, readRoll, rollPath, slideDuration, s
 import { previewEndTurn, previewMortgage, previewPurchase } from './client/optimistic';
 import { playSound, setSoundEnabled, unlockSound } from './client/sound';
 import { mentionsPlayer, netCash, newlyCompletedPropertySets, outcomeCue } from './client/game-cues';
-import { tradeAcceptanceAllowed, type TradeOffer, type TradeResult } from './game/turns';
+import { tradeAcceptanceAllowed, type TradeOffer } from './game/turns';
 import { normalizeRoomCode } from './game/room-code';
 import { auctionBotOffer } from './game/auction';
 import { AuctionDialog } from './AuctionDialog';
@@ -39,15 +39,22 @@ const ownershipGlow = [
   { filter: 'brightness(1.4) drop-shadow(0 0 8px var(--owner-color))', offset: .3 },
   { filter: 'brightness(1) drop-shadow(0 0 0 transparent)' },
 ];
+const completedSetGlow = [
+  ownershipGlow[0],
+  { filter: 'brightness(1.58) drop-shadow(0 0 12px var(--owner-color))', offset: .28 },
+  { filter: 'brightness(1.35) drop-shadow(0 0 8px var(--owner-color))', offset: .63 },
+  ownershipGlow[2],
+];
 type Movement = { id: string; path: number[]; teleport: boolean; jailCue?: boolean; silent?: boolean };
 type Presentation = { readyAt: number; movement?: Movement; onArrival?: () => void };
 type CashChange = { amount: number; version: number; purchasedSpace?: string };
 type PurchaseFeedback = { space: string; actor: string; entry: string; cash: CashChange };
 type PurchasePause = { space: string; actor: string; ready: Promise<void>; finish: () => void };
-type Drawer = 'chat' | 'trades' | 'room';
+type Drawer = 'chat' | 'trades' | 'activity' | 'room';
 const phoneLayout = '(width < 600px), (height <= 500px) and (width <= 1100px)';
 const tabletLayout = '(width < 1280px), (pointer: coarse) and (width <= 1366px)';
-const sidebarTabs = [['players', 'Players'], ['properties', 'Properties'], ['activity', 'Activity']] as const;
+const sidebarTabs = [['players', 'Players'], ['properties', 'Properties'], ['trades', 'Trades']] as const;
+const drawerTitles = { chat: 'Chat', trades: 'Trades', activity: 'Activity', room: 'Room options' };
 type SidebarTab = (typeof sidebarTabs)[number][0];
 
 function getRoomLayout() {
@@ -78,6 +85,9 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const lobbyDiceBounds = useRef<DOMRect | null>(null);
   const [error, setError] = useState('');
   const [connectionError, setConnectionError] = useState(false);
+  const roomContact = useRef(0);
+  const connectionFailures = useRef(0);
+  const roomRefresh = useRef<Promise<number | null> | null>(null);
   const [busy, setBusy] = useState(false);
   const [rolling, setRolling] = useState(false);
   const [rollingReplay, setRollingReplay] = useState(false);
@@ -123,120 +133,159 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const [giveCards, setGiveCards] = useState<Array<{ deckId: string; cardId: string }>>([]);
   const [receiveCards, setReceiveCards] = useState<Array<{ deckId: string; cardId: string }>>([]);
   const [showTrade, setShowTrade] = useState(false);
-  const [showReview, setShowReview] = useState(false);
+  const [reviewOfferId, setReviewOfferId] = useState<string>();
   const latestRoom = useRef(room);
   const [copied, setCopied] = useState(false);
   const [soundOn, setSoundOn] = useState(() => { try { return localStorage.getItem('riskit-sound') !== 'off'; } catch { return true; } });
   const previousChat = useRef(initialRoom.chat);
   const previousSeats = useRef(initialRoom.seats);
-  const receiveRoom = useCallback(function receive(next: RoomView) {
-    if (next.version <= latestRoom.current.version) return;
+  const connectionRestored = useCallback(() => {
+    roomContact.current++;
+    connectionFailures.current = 0;
+    setConnectionError(false);
+    setError((message) => message === roomConnectionMessage ? '' : message);
+  }, []);
+  const connectionFailed = useCallback((lastContact: number) => {
+    // A slow request can fail after another request has already reached the room.
+    if (roomContact.current !== lastContact) return;
+    connectionFailures.current++;
+    if (!navigator.onLine || connectionFailures.current >= 2) setConnectionError(true);
+  }, []);
+  const receiveRoom = useCallback((next: RoomView) => {
+    connectionRestored();
+    function apply() {
+      if (next.version <= latestRoom.current.version) return;
+      if (latestRoom.current.status === 'lobby' && next.state && diceHost.isConnected) {
+        lobbyDiceBounds.current = diceHost.getBoundingClientRect();
+      }
+      latestRoom.current = next;
+      setRoom(next);
+    }
     const pause = purchasePause.current;
-    if (pause && next.state?.holdings[pause.space]?.owner === pause.actor) {
-      void pause.ready.then(() => receive(next));
-      return;
-    }
-    if (latestRoom.current.status === 'lobby' && next.state && diceHost.isConnected) {
-      lobbyDiceBounds.current = diceHost.getBoundingClientRect();
-    }
-    latestRoom.current = next;
-    setRoom(next);
-  }, [diceHost]);
-  const refresh = useCallback(async () => {
-    try {
-      const latest = await roomRequest<RoomView>({ type: 'get', roomId: initialRoom.id });
+    if (pause && next.state?.holdings[pause.space]?.owner === pause.actor) void pause.ready.then(apply);
+    else apply();
+  }, [connectionRestored, diceHost]);
+  const refresh = useCallback(() => {
+    if (roomRefresh.current) return roomRefresh.current;
+    const lastContact = roomContact.current;
+    roomRefresh.current = roomRequest<RoomView>({ type: 'get', roomId: initialRoom.id }).then((latest) => {
       receiveRoom(latest);
-      setConnectionError(false);
       return latest.version;
-    } catch { setConnectionError(true); return null; }
-  }, [initialRoom.id, receiveRoom]);
+    }).catch(() => {
+      connectionFailed(lastContact);
+      return null;
+    }).finally(() => { roomRefresh.current = null; resumeRoomSync.current?.(); });
+    return roomRefresh.current;
+  }, [initialRoom.id, receiveRoom, connectionFailed]);
 
 
   useEffect(() => {
+    const client = supabase;
     const roomId = initialRoom.id;
     let disposed = false;
     let timer: number | undefined;
-    let retry: number | undefined;
-    let retries = 0;
     let checking = false;
     let subscribed = false;
-    let fetchingRoom = false;
-    let requestedVersion = latestRoom.current.version;
+    let channel: ReturnType<NonNullable<typeof client>['channel']> | undefined;
+    let wantedVersion = latestRoom.current.version;
+    let needsVersionCheck = false;
+    let lastVersionCheck = -Infinity;
 
-    async function refreshVersion(version: number) {
-      if (version > requestedVersion) retries = 0;
-      requestedVersion = Math.max(requestedVersion, version);
-      if (disposed || fetchingRoom || requestInFlight.current || requestedVersion <= latestRoom.current.version) return;
-      window.clearTimeout(retry);
-      fetchingRoom = true;
-      try {
-        while (!disposed && requestedVersion > latestRoom.current.version) {
-          const target = requestedVersion;
-          const received = await refresh();
-          if (received === null || (received < target && requestedVersion === target)) {
-            if (!disposed && retries < 3) retry = window.setTimeout(() => void refreshVersion(requestedVersion), 500 * 2 ** retries++);
-            break;
-          }
-          retries = 0;
-        }
-      } finally { fetchingRoom = false; }
-    }
+    const behind = () => latestRoom.current.version < wantedVersion;
+    const available = () => !disposed && !document.hidden && navigator.onLine;
 
-    // Check the latest version when a live connection resumes or is temporarily unavailable.
-    async function checkVersion() {
-      if (checking || disposed) return;
+    async function checkVersion(forceRoom = false) {
+      if (!available() || checking || requestInFlight.current) return;
       checking = true;
+      needsVersionCheck = false;
+      lastVersionCheck = performance.now();
       try {
-        if (!supabase) {
+        if (!client || forceRoom || behind() || connectionFailures.current) {
           await refresh();
           return;
         }
-        const { data, error } = await supabase.from('riskit_updates').select('version')
+        const { data, error } = await client.from('riskit_updates').select('version')
           .eq('room_id', roomId).abortSignal(AbortSignal.timeout(3000)).maybeSingle();
         if (disposed) return;
-        if (error || !data) await refresh();
-        else if (data.version > latestRoom.current.version) await refreshVersion(data.version);
-        else setConnectionError(false);
+        if (data) wantedVersion = Math.max(wantedVersion, data.version);
+        if (!data || error || behind() || connectionFailures.current) await refresh();
       } catch {
         if (!disposed) await refresh();
       } finally {
         checking = false;
+        scheduleCheck();
       }
     }
 
     function scheduleCheck() {
       window.clearTimeout(timer);
-      if (disposed || subscribed || document.hidden || !navigator.onLine) return;
-      timer = window.setTimeout(async () => {
-        await checkVersion();
-        scheduleCheck();
-      }, supabase ? 1100 : 750);
+      if (!available() || checking || requestInFlight.current) return;
+      const failures = connectionFailures.current;
+      if (subscribed && !behind() && !failures && !needsVersionCheck) return;
+      const delay = failures ? Math.min(5000, 1100 * 2 ** (failures - 1)) : behind() ? 450 : client ? 1100 : 750;
+      timer = window.setTimeout(() => {
+        subscribe();
+        void checkVersion();
+      }, delay);
     }
 
-    const channel = supabase?.channel(`riskit-room-${roomId}`, { config: { postgres_changes_options: { wait: true } } })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'riskit_updates', filter: `room_id=eq.${roomId}` }, (event) => {
-        void refreshVersion(event.new.version);
-      }).subscribe((status) => {
-        subscribed = status === 'SUBSCRIBED';
-        if (subscribed) void checkVersion();
-        scheduleCheck();
-      });
-    const reconnect = () => { if (!document.hidden) void checkVersion(); scheduleCheck(); };
-    resumeRoomSync.current = () => { void refreshVersion(requestedVersion); };
+    function subscribe() {
+      if (!client || channel || !available()) return;
+      channel = client.channel(`riskit-room-${roomId}`, { config: { postgres_changes_options: { wait: true } } })
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'riskit_updates', filter: `room_id=eq.${roomId}` }, (event) => {
+          wantedVersion = Math.max(wantedVersion, event.new.version);
+          if (available() && !requestInFlight.current && behind()) void refresh();
+        }).subscribe((status) => {
+          if (disposed) return;
+          subscribed = status === 'SUBSCRIBED';
+          // Realtime retries failed joins. It drops closed channels, so recreate those when needed.
+          if (status === 'CLOSED') channel = undefined;
+          if (subscribed) {
+            needsVersionCheck = true;
+            void checkVersion();
+          }
+          scheduleCheck();
+        });
+    }
+
+    const resume = (forceRoom = false) => {
+      if (!available()) { scheduleCheck(); return; }
+      subscribe();
+      if (client && channel && !client.realtime.isConnected()) client.realtime.connect();
+      if (forceRoom || performance.now() - lastVersionCheck > 250) {
+        needsVersionCheck = true;
+        void checkVersion(forceRoom);
+      }
+      scheduleCheck();
+    };
+    const reconnect = () => resume(true);
+    const foreground = () => resume();
+    const offline = () => {
+      connectionFailed(roomContact.current);
+      scheduleCheck();
+    };
+    resumeRoomSync.current = scheduleCheck;
     window.addEventListener('online', reconnect);
-    document.addEventListener('visibilitychange', reconnect);
+    window.addEventListener('offline', offline);
+    window.addEventListener('focus', foreground);
+    window.addEventListener('pageshow', foreground);
+    document.addEventListener('visibilitychange', foreground);
+    subscribe();
+    if (!navigator.onLine) offline();
     scheduleCheck();
 
     return () => {
       disposed = true;
       resumeRoomSync.current = null;
       window.clearTimeout(timer);
-      window.clearTimeout(retry);
       window.removeEventListener('online', reconnect);
-      document.removeEventListener('visibilitychange', reconnect);
-      if (channel) void supabase?.removeChannel(channel);
+      window.removeEventListener('offline', offline);
+      window.removeEventListener('focus', foreground);
+      window.removeEventListener('pageshow', foreground);
+      document.removeEventListener('visibilitychange', foreground);
+      if (channel) void client?.removeChannel(channel);
     };
-  }, [initialRoom.id, refresh]);
+  }, [initialRoom.id, refresh, connectionFailed]);
   useEffect(() => {
     document.addEventListener('pointerdown', unlockSound, { passive: true });
     document.addEventListener('keydown', unlockSound);
@@ -268,6 +317,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
 
   async function send(body: Record<string, unknown>) {
     if (requestInFlight.current) return false;
+    const lastContact = roomContact.current;
     requestInFlight.current = true;
     setBusy(true); setError('');
     const command = body.command as { type?: string; spaceId?: string; mortgage?: boolean; tradeId?: string } | undefined;
@@ -330,6 +380,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       } catch (cause) {
         if (body.type !== 'act' || !(cause instanceof Error) || !cause.message.includes('refresh')) throw cause;
         const latest = await roomRequest<RoomView>({ type: 'get', roomId: room.id });
+        receiveRoom(latest);
         // A chat message can advance the room version without changing the game.
         // Only retry automatically when the authoritative game is unchanged.
         const reviewStillMatches = command?.type === 'review-trade' && latest.state?.trade?.id === command.tradeId;
@@ -349,7 +400,10 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       }
       setOptimistic(null);
       const message = cause instanceof Error ? cause.message : 'Could not complete that action.';
-      if (body.type !== 'continue-bots' || !message.includes('refresh')) setError(message);
+      if (cause instanceof RoomConnectionError) {
+        connectionFailed(lastContact);
+        if (roomContact.current === lastContact && body.type !== 'continue-bots') setError(message);
+      } else if (body.type !== 'continue-bots' || !message.includes('refresh')) setError(message);
       void refresh();
       return false;
     }
@@ -364,11 +418,21 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   }
   const act = (command: Record<string, unknown>) => send({ type: 'act', version: room.version, command });
   const sendMessage = async (text: string) => {
+    const lastContact = roomContact.current;
     try {
       const next = await roomRequest<RoomView>({ type: 'chat', roomId: room.id, requestId: randomId(), text });
       receiveRoom(next);
       playSound('chatOut'); return true;
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not send your message.'); return false; }
+    } catch (cause) {
+      if (cause instanceof RoomConnectionError) {
+        connectionFailed(lastContact);
+        if (roomContact.current === lastContact) setError(roomConnectionMessage);
+        void refresh();
+      } else {
+        setError(cause instanceof Error ? cause.message : 'Could not send your message.');
+      }
+      return false;
+    }
   };
   const leave = async () => {
     if (requestInFlight.current) return;
@@ -484,9 +548,8 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
         return oldOwner && owner && oldOwner !== owner;
       }));
       for (const band of complete.size || transferred.size ? gameBoard.current.querySelectorAll<HTMLElement>('[data-property-id]') : []) {
-        if (complete.has(band.dataset.propertySet ?? '') || transferred.has(band.dataset.propertyId ?? '')) {
-          band.animate(ownershipGlow, { duration: 300, easing: 'ease-out' });
-        }
+        if (complete.has(band.dataset.propertySet ?? '')) band.animate(completedSetGlow, { duration: 460, easing: 'ease-out' });
+        else if (transferred.has(band.dataset.propertyId ?? '')) band.animate(ownershipGlow, { duration: 300, easing: 'ease-out' });
       }
     }
     let readyAt = now;
@@ -601,7 +664,10 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     return () => window.clearTimeout(timer);
   }, [auctionWakeAt, clockOffset, botPending, botTradeRecipient, busy, game?.phase, presentingTurn, room.version]);
 
-  const reviewId = showReview && game?.trade && game.trade.to === room.yourSeatId ? game.trade.id : undefined;
+  const offer = game?.trade;
+  const showReview = Boolean(offer && offer.id === reviewOfferId);
+  const incomingTrade = offer && offer.to === room.yourSeatId ? offer : null;
+  const reviewId = showReview ? incomingTrade?.id : undefined;
   useEffect(() => {
     if (!reviewId) return;
     const timer = window.setInterval(() => {
@@ -609,7 +675,6 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     }, 15000);
     return () => window.clearInterval(timer);
   }, [reviewId]);
-  useEffect(() => { if (!game?.trade) setShowReview(false); }, [game?.trade]);
 
   const roomCode = inviteSecret && normalizeRoomCode(inviteSecret);
   const sharePanel = <aside className="panel lobby-side"><h2>Invite players</h2>{inviteSecret ? <div className="invite-controls"><label htmlFor="invite-link" className="sr-only">{roomCode ? 'Room code' : 'Invitation link'}</label><input id="invite-link" className={roomCode ? 'room-code' : undefined} readOnly value={roomCode?.toUpperCase() ?? invitation(room.id, inviteSecret)} onFocus={(event) => event.currentTarget.select()} />{navigator.clipboard && <button className="outline-button" onClick={() => { void navigator.clipboard.writeText(invitation(room.id, inviteSecret)).then(() => setCopied(true)).catch(() => setError(roomCode ? 'Share the room code to invite someone.' : 'Select the invitation link to copy it.')); }}><Copy size={15} /> {copied ? 'Copied' : 'Copy link'}</button>}</div> : <p className="muted">Ask the host for the invite link.</p>}</aside>;
@@ -649,21 +714,22 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     setError('');
     setInspection((current) => current?.anchor === anchor ? null : { index, spaceId: room.map.spaces[index].id, anchor, source });
   };
-  const canReview = game?.trade && (game.trade.from === room.yourSeatId || game.trade.to === room.yourSeatId);
+  const canReview = offer && (offer.from === room.yourSeatId || offer.to === room.yourSeatId);
   const openTradeReview = () => {
+    if (!canReview || !game?.trade) return;
     setDrawer(null);
-    setShowReview(true);
-    if (game?.trade?.id && game.trade.to === room.yourSeatId) void act({ type: 'review-trade', tradeId: game.trade.id, active: true });
+    setReviewOfferId(game.trade.id);
+    if (incomingTrade) void act({ type: 'review-trade', tradeId: incomingTrade.id, active: true });
   };
   const closeTradeReview = () => {
-    setShowReview(false);
-    if (game?.trade?.id && game.trade.to === room.yourSeatId) void act({ type: 'review-trade', tradeId: game.trade.id, active: false });
+    setReviewOfferId(undefined);
+    if (incomingTrade) void act({ type: 'review-trade', tradeId: incomingTrade.id, active: false });
   };
   const chatActivity = room.chat.at(-1)?.id;
   useEffect(() => {
     if (!compact || drawer === 'chat') setSeenChat(chatActivity);
-    if (!compact) setDrawer(null);
-  }, [compact, drawer, chatActivity]);
+    if (!compact || (phone && drawer === 'trades') || (!phone && drawer === 'activity')) setDrawer(null);
+  }, [compact, phone, drawer, chatActivity]);
   const unreadChat = room.chat.slice(room.chat.findIndex((message) => message.id === seenChat) + 1)
     .some((message) => message.seatId !== room.yourSeatId);
   const showDrawer = (panel: Drawer) => {
@@ -674,17 +740,23 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     <button type="button" className="room-quick-button" aria-label={unreadChat ? 'Open chat, unread messages' : 'Open chat'} aria-haspopup="dialog" aria-controls="room-drawer" onClick={() => showDrawer('chat')}>
       <MessageCircle size={20} aria-hidden="true" />{unreadChat && <span className="room-quick-dot" />}
     </button>
-    {game && !me?.bankrupt && <button type="button" className="room-quick-button" aria-label={canReview ? 'Open trades, pending offer' : 'Open trades'} aria-haspopup="dialog" aria-controls="room-drawer" onClick={() => showDrawer('trades')}>
-      <ArrowLeftRight size={20} aria-hidden="true" />{canReview && <span className="room-quick-dot" />}
-    </button>}
+    {game && (phone ? <button type="button" className="room-quick-button" aria-label="Open activity" aria-haspopup="dialog" aria-controls="room-drawer" onClick={() => showDrawer('activity')}>
+      <History size={20} aria-hidden="true" />
+    </button> : <button type="button" className="room-quick-button" aria-label={incomingTrade ? 'Open trades, incoming offer' : 'Open trades'} aria-haspopup="dialog" aria-controls="room-drawer" onClick={() => showDrawer('trades')}>
+      <ArrowLeftRight size={20} aria-hidden="true" />{incomingTrade && <span className="room-quick-dot" />}
+    </button>)}
     <button type="button" className="room-quick-button" aria-label="Room options" aria-haspopup="dialog" aria-controls="room-drawer" onClick={() => showDrawer('room')}>
       <Ellipsis size={21} aria-hidden="true" />
     </button>
   </div>;
-  const tradePanel = game && !me?.bankrupt && <TradePanel room={room} color={playerColor} busy={busy} compact={compact}
+  const tradePanel = game && <TradePanel room={room} color={playerColor} busy={busy} inDrawer={compact && !phone} canTrade={Boolean(me && !me.bankrupt)}
     onCreate={() => { setDrawer(null); setError(''); setTradeTarget(''); setShowTrade(true); }}
     onReview={openTradeReview}
     onCancel={() => void act({ type: 'respond-trade', accept: false })} />;
+  const activityPanel = <section className="panel game-log" id="room-activity">
+    {!phone && <div className="section-number">RECENT MOVES</div>}
+    {visibleLog.slice(-8).reverse().map((entry, index) => <p key={`${index}-${entry}`}>{entry}</p>)}
+  </section>;
   const lobbyStart = host
     ? <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}><Play size={16} aria-hidden="true" />Start game</button>
     : <p>Waiting for the host</p>;
@@ -745,7 +817,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       <button className="primary" disabled={busy} onClick={() => void act({ type: 'end' })}><Check size={17} aria-hidden="true" />End turn</button>
     ))}
   </section>;
-  const drawerTitle = drawer === 'trades' ? 'Trades' : drawer === 'room' ? 'Room options' : 'Chat';
+  const drawerTitle = drawer ? drawerTitles[drawer] : drawerTitles.chat;
   return <main className="online-page" data-room-layout={layout}>
     {createPortal(<><Die value={displayDice[0]} rolling={diceRolling} direction={-1} /><Die value={displayDice[1]} rolling={diceRolling} /></>, diceHost)}
     {connectionError && <div className="online-error" role="status">Connection interrupted. Trying to reconnect…</div>}{error && <div className="online-error" role="alert">{error}</div>}
@@ -836,6 +908,11 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
           {sidebarTabs.map(([tab, label]) => <button type="button" key={tab} aria-pressed={sidebarTab === tab} aria-controls={`room-${tab}`} onClick={() => { setInspection(null); setSidebarTab(tab); }}>{label}</button>)}
         </div>
       </>}
+      {compact && incomingTrade && (!phone || sidebarTab !== 'trades') && <div className="incoming-trade">
+        <PlayerAvatar color={playerColor(incomingTrade.from)} />
+        <strong role="status">Incoming trade</strong>
+        <button type="button" className="primary" aria-haspopup="dialog" onClick={openTradeReview}>Review offer</button>
+      </div>}
       <div className="game-sidebar-panels" data-sidebar-tab={sidebarTab}>
       <section className="panel" data-sidebar-panel="players" id="room-players">
         <div className="section-number">AT THE TABLE</div>
@@ -857,11 +934,12 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
           </div>;
         })}</div>
       </section>
-      {!compact && tradePanel}
-      <section className="panel owned-panel" data-sidebar-panel="properties" id="room-properties"><h2>My properties ({room.map.spaces.filter((item) => game.holdings[item.id]?.owner === room.yourSeatId).length})</h2><div className="owned-list">{room.map.spaces.map((item, index) => game.holdings[item.id]?.owner === room.yourSeatId ? <button key={item.id} onClick={(event) => inspect(index, event.currentTarget, 'list')} aria-haspopup="dialog" aria-expanded={inspection?.source === 'list' && inspection.index === index}>{item.type === 'station' || item.type === 'utility' ? <span className="owned-icon"><TileIcon space={item} /></span> : <FlagBadge code={item.flag} />}<span>{item.name}</span>{game.holdings[item.id]?.mortgaged && <small>Mortgaged</small>}</button> : null)}</div></section><section className="panel game-log" data-sidebar-panel="activity" id="room-activity"><div className="section-number">RECENT MOVES</div>{visibleLog.slice(-8).reverse().map((entry, index) => <p key={`${index}-${entry}`}>{entry}</p>)}</section></div></aside></div>}
+      {(!compact || phone) && tradePanel}
+      <section className="panel owned-panel" data-sidebar-panel="properties" id="room-properties"><h2>My properties ({room.map.spaces.filter((item) => game.holdings[item.id]?.owner === room.yourSeatId).length})</h2><div className="owned-list">{room.map.spaces.map((item, index) => game.holdings[item.id]?.owner === room.yourSeatId ? <button key={item.id} onClick={(event) => inspect(index, event.currentTarget, 'list')} aria-haspopup="dialog" aria-expanded={inspection?.source === 'list' && inspection.index === index}>{item.type === 'station' || item.type === 'utility' ? <span className="owned-icon"><TileIcon space={item} /></span> : <FlagBadge code={item.flag} />}<span>{item.name}</span>{game.holdings[item.id]?.mortgaged && <small>Mortgaged</small>}</button> : null)}</div></section>{!phone && activityPanel}</div></aside></div>}
     {compact && <RoomDrawer open={Boolean(drawer) && !auction && !showTrade && !showReview} title={drawerTitle} onClose={() => setDrawer(null)}>
       <div className="room-drawer-chat" hidden={drawer !== 'chat'}><RoomChat room={room} send={sendMessage} compact active={drawer === 'chat'} canChat={!choosingToken} /></div>
-      <div className="room-drawer-trades" hidden={drawer !== 'trades'}>{tradePanel}</div>
+      <div className="room-drawer-trades" hidden={drawer !== 'trades'}>{!phone && tradePanel}</div>
+      {phone && drawer === 'activity' && <div className="room-drawer-activity">{activityPanel}</div>}
       <div className="room-drawer-options" hidden={drawer !== 'room'}>{sharePanel}{roomControls}</div>
     </RoomDrawer>}
     {inspection && <PropertyPopover key={`${inspection.source}-${inspection.index}`} inspection={inspection}
@@ -869,7 +947,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       playerColor={playerColor} onAction={(command) => void act(command)}
       onClose={() => setInspection((active) => active === inspection ? null : active)} />}
     {showReview && game && canReview && <TradeReviewDialog room={room} busy={busy} allowed={tradeAcceptanceAllowed(game)}
-      onClose={closeTradeReview} onRespond={async (accept) => { if (await act({ type: 'respond-trade', accept })) setShowReview(false); }} />}
+      onClose={closeTradeReview} onRespond={async (accept) => { if (await act({ type: 'respond-trade', accept })) setReviewOfferId(undefined); }} />}
     {showTrade && game && me && <TradeDialog room={room} me={me} target={tradeTarget} setTarget={(id) => { setTradeTarget(id); setReceiveCash(0); setReceiveProperties([]); setReceiveCards([]); }} giveCash={giveCash} setGiveCash={setGiveCash} receiveCash={receiveCash} setReceiveCash={setReceiveCash} giveProperties={giveProperties} setGiveProperties={setGiveProperties} receiveProperties={receiveProperties} setReceiveProperties={setReceiveProperties} giveCards={giveCards} setGiveCards={setGiveCards} receiveCards={receiveCards} setReceiveCards={setReceiveCards} busy={busy} canSend={canSendTrade} error={error} onClose={() => setShowTrade(false)} onSend={async () => { if (await act({ type: 'propose-trade', offer: { to: tradeTarget, giveCash, receiveCash, giveProperties, receiveProperties, giveCards, receiveCards } })) { setShowTrade(false); setGiveCash(0); setReceiveCash(0); setGiveProperties([]); setReceiveProperties([]); setGiveCards([]); setReceiveCards([]); } }} />}
     {auction && game && pending && 'price' in pending && <AuctionDialog key={auction.id} auction={auction} map={room.map} settings={room.settings}
       space={pending} players={game.players} seatId={room.yourSeatId} cash={me?.cash ?? 0} clockOffset={clockOffset} busy={busy} error={error}
@@ -906,25 +984,22 @@ function MovingToken({ index, side, offset, color, name, animate, motion }: { in
   return <span ref={element} className="board-token" style={{ ...tilePosition(index, side), marginLeft: `${offset * 14}px` }} title={name} aria-label={name}><PlayerAvatar className="mini-token" color={color} gaze={edge === 'edge-left' ? 'right' : edge === 'edge-right' ? 'left' : 'center'} /></span>;
 }
 
-function TradePanel({ room, color, busy, compact, onCreate, onReview, onCancel }: {
+function TradePanel({ room, color, busy, inDrawer, canTrade, onCreate, onReview, onCancel }: {
   room: RoomView; color: (id: string) => string; busy: boolean;
-  compact: boolean;
+  inDrawer: boolean; canTrade: boolean;
   onCreate: () => void; onReview: () => void; onCancel: () => void;
 }) {
   const pending = room.state?.trade;
-  const result = room.state?.lastTrade;
-  const trade = pending ?? result;
   const sent = Boolean(pending && pending.from === room.yourSeatId);
   const incoming = Boolean(pending && pending.to === room.yourSeatId);
-  const status: Record<TradeResult['status'], string> = { accepted: 'Accepted', declined: 'Declined', cancelled: 'Cancelled', expired: 'Expired' };
-  const player = (id: string) => <span className="trade-party"><PlayerAvatar color={color(id)} />{room.state?.players.find((seat) => seat.id === id)?.name ?? 'Player'}</span>;
-  return <section className="panel trade-panel">
-    <div className="sidebar-heading">{!compact && <h2>Trades</h2>}<button className="primary" disabled={Boolean(pending) || room.state?.phase === 'finished'} onClick={onCreate}>{compact ? 'Create trade' : 'Create'}</button></div>
-    {trade && <div className="trade-pending">
-      <div className="trade-parties">{player(trade.from)}<ArrowRight size={15} aria-label="to" />{player(trade.to)}</div>
-      <p className="trade-result" role="status">{pending ? pending.reviewingUntil && pending.reviewingUntil > Date.now() ? 'Reviewing offer' : 'Offer pending' : result && status[result.status]}</p>
+  const player = (id: string) => <span role="img" aria-label={room.state?.players.find((seat) => seat.id === id)?.name ?? 'Player'}><PlayerAvatar color={color(id)} /></span>;
+  return <section className="panel trade-panel" id="room-trades" data-sidebar-panel="trades">
+    <div className="sidebar-heading">{!inDrawer && <h2>Trades</h2>}<button className="primary" disabled={!canTrade || Boolean(pending) || room.state?.phase === 'finished'} aria-label="Create trade" onClick={onCreate}>{inDrawer ? 'Create trade' : 'Create'}</button></div>
+    {pending && <div className="trade-pending" data-incoming={incoming || undefined}>
+      <div className="trade-parties">{player(pending.from)}<ArrowRight size={16} aria-label="to" />{player(pending.to)}</div>
+      <p className="trade-result" role="status">{incoming ? 'Incoming offer' : pending.reviewingUntil && pending.reviewingUntil > Date.now() ? 'Reviewing offer' : 'Offer pending'}</p>
       {(sent || incoming) && <div className="inline-actions">
-        <button className={incoming ? 'primary' : 'outline-button'} disabled={busy} onClick={onReview}>{incoming ? 'Review trade' : 'View offer'}</button>
+        <button className={incoming ? 'primary' : 'outline-button'} aria-haspopup="dialog" disabled={busy} onClick={onReview}>{incoming ? 'Review offer' : 'View offer'}</button>
         {sent && <button className="outline-button" disabled={busy} onClick={onCancel}>Cancel</button>}
       </div>}
     </div>}

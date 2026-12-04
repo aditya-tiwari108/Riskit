@@ -221,13 +221,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .sidebar-heading .primary{min-height:36px;padding:8px 13px;font-size:13px}
 .owned-icon{display:grid;place-items:center;width:20px;height:20px;flex:none;color:var(--accent)}
 .owned-icon svg{width:15px;height:15px}
-.trade-pending{margin-top:12px;padding:10px;border-radius:7px;background:var(--raised);font-size:13px}
-.trade-parties{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 15px minmax(0,1fr);gap:7px}
+.trade-pending{margin-top:12px;padding:12px;border:1px solid transparent;border-radius:8px;background:var(--raised);text-align:center}
+.trade-pending[data-incoming]{border-color:var(--accent)}
+.trade-parties{display:flex;align-items:center;justify-content:center;gap:12px;min-height:32px}
 .trade-parties>svg{color:var(--muted)}
-.trade-party{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
-.trade-party .player-avatar{--avatar-size:20px;flex:none}
+.trade-parties .player-avatar{--avatar-size:32px}
 .trade-pending .trade-result{margin:6px 0 0}
-.trade-pending .inline-actions{margin-top:10px;flex-wrap:wrap}
+.trade-pending .inline-actions{margin-top:10px;justify-content:center;flex-wrap:wrap}
 .trade-pending .inline-actions button{padding:6px 10px;min-height:31px;font-size:12px}
 .trade-dialog .trade-summary{margin-top:12px}
 .trade-dialog .trade-summary p+p{margin-top:6px}
@@ -242,7 +242,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .auction-heading { margin-bottom:18px; border-bottom:1px solid var(--line); padding-bottom:14px; }
 .auction-heading>span { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
 .auction-heading h2 { display:flex; align-items:center; gap:9px; margin:7px 0 0; font-size:clamp(21px,5vw,30px); overflow-wrap:anywhere; }
-.auction-heading h2 :is(.flag-badge,svg) { width:22px; height:22px; flex:none; }
+.auction-heading h2 > :is(.flag-badge, svg) { width:22px; height:22px; flex:none; }
+.auction-heading .flag-badge { margin:0; }
 .auction-layout { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:20px; }
 .auction-leading { display:flex; align-items:center; gap:8px; min-height:58px; }
 .auction-leading .player-avatar { width:34px; height:34px; flex:none; }

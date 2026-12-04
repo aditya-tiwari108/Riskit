@@ -9,7 +9,13 @@ const url = import.meta.env.VITE_SUPABASE_URL || import.meta.env.NEXT_PUBLIC_SUP
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const localDemo = import.meta.env.DEV && import.meta.env.VITE_RISKIT_LOCAL_DEMO === '1';
 export const onlineConfigured = Boolean(url && key) || localDemo;
-export const supabase = !localDemo && url && key ? createClient(url, key) : null;
+export const supabase = !localDemo && url && key ? createClient(url, key, {
+  realtime: { heartbeatIntervalMs: 15_000, worker: typeof Worker !== 'undefined' },
+}) : null;
+export const roomConnectionMessage = 'Could not reach the room. Try again.';
+export class RoomConnectionError extends Error {
+  constructor() { super(roomConnectionMessage); this.name = 'RoomConnectionError'; }
+}
 let liveSession: Session | null = null;
 let startingSession: Promise<Session> | undefined;
 supabase?.auth.onAuthStateChange((_event, session) => { liveSession = session; });
@@ -36,7 +42,7 @@ export async function ensureSession() {
 
 function sendRoomRequest(body: Record<string, unknown>, token: string, keepalive = false) {
   return fetch('/api/room', {
-    method: 'POST', keepalive, signal: keepalive ? undefined : AbortSignal.timeout(10_000),
+    method: 'POST', keepalive, signal: keepalive ? undefined : AbortSignal.timeout(body.type === 'get' ? 5000 : 10_000),
     headers: { 'Content-Type': 'application/json', ...(localDemo ? { 'X-Riskit-Demo-User': token } : { Authorization: `Bearer ${token}` }) },
     body: JSON.stringify(body),
   });
@@ -44,9 +50,13 @@ function sendRoomRequest(body: Record<string, unknown>, token: string, keepalive
 
 export async function roomRequest<T>(body: Record<string, unknown>): Promise<T> {
   const session = await ensureSession();
-  const response = await sendRoomRequest(body, session.access_token).catch(() => { throw new Error('Could not reach the room. Try again.'); });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Could not reach the room. Try again.');
+  const response = await sendRoomRequest(body, session.access_token).catch(() => { throw new RoomConnectionError(); });
+  if (response.status === 408 || response.status >= 500) throw new RoomConnectionError();
+  const data = await response.json().catch(() => {
+    if (response.ok) throw new RoomConnectionError();
+    return {};
+  });
+  if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : roomConnectionMessage);
   return data as T;
 }
 
