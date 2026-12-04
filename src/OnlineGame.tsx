@@ -155,7 +155,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       timer = window.setTimeout(async () => {
         await checkVersion();
         scheduleCheck();
-      }, supabase ? 3000 : 750);
+      }, supabase ? 1100 : 750);
     }
 
     const channel = supabase?.channel(`riskit-room-${roomId}`, { config: { postgres_changes_options: { wait: true } } })
@@ -231,7 +231,14 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       }
       receiveRoom(next);
       return true;
-    } catch (cause) { if (command?.type === 'buy') soundedPurchase.current = null; setOptimistic(null); const message = cause instanceof Error ? cause.message : 'Could not complete that action.'; if (body.type !== 'continue-bots' || !message.includes('refresh')) setError(message); await refresh(); return false; }
+    } catch (cause) {
+      if (command?.type === 'buy') soundedPurchase.current = null;
+      setOptimistic(null);
+      const message = cause instanceof Error ? cause.message : 'Could not complete that action.';
+      if (body.type !== 'continue-bots' || !message.includes('refresh')) setError(message);
+      void refresh();
+      return false;
+    }
     finally {
       setOptimistic(null); requestInFlight.current = false; setBusy(false);
       resumeRoomSync.current?.();

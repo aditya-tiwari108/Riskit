@@ -34,12 +34,16 @@ export async function ensureSession() {
 }
 
 function sendRoomRequest(body: Record<string, unknown>, token: string, keepalive = false) {
-  return fetch('/api/room', { method: 'POST', keepalive, headers: { 'Content-Type': 'application/json', ...(localDemo ? { 'X-Riskit-Demo-User': token } : { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body) });
+  return fetch('/api/room', {
+    method: 'POST', keepalive, signal: keepalive ? undefined : AbortSignal.timeout(10_000),
+    headers: { 'Content-Type': 'application/json', ...(localDemo ? { 'X-Riskit-Demo-User': token } : { Authorization: `Bearer ${token}` }) },
+    body: JSON.stringify(body),
+  });
 }
 
 export async function roomRequest<T>(body: Record<string, unknown>): Promise<T> {
   const session = await ensureSession();
-  const response = await sendRoomRequest(body, session.access_token);
+  const response = await sendRoomRequest(body, session.access_token).catch(() => { throw new Error('Could not reach the room. Try again.'); });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Could not reach the room. Try again.');
   return data as T;
