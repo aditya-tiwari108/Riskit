@@ -28,10 +28,12 @@ import { AuctionDialog } from './AuctionDialog';
 type Props = { initialRoom: RoomView; inviteSecret: string | null; savedMap: BoardMap; onEditMap: (room: RoomView) => void; onExit: () => void };
 const dollars = (value: number) => `$${value.toLocaleString()}`;
 const diceReadTime = 180;
+const purchaseRevealDelay = 160;
 type Movement = { id: string; path: number[]; teleport: boolean };
 type Presentation = { readyAt: number; movement?: Movement; onArrival?: () => void };
 type CashChange = { amount: number; version: number; purchasedSpace?: string };
 type PurchaseFeedback = { space: string; actor: string; entry: string; cash: CashChange };
+type PurchasePause = { space: string; actor: string; ready: Promise<void>; finish: () => void };
 
 export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onExit }: Props) {
   const [room, setRoom] = useState(initialRoom);
@@ -40,10 +42,12 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const [busy, setBusy] = useState(false);
   const [rolling, setRolling] = useState(false);
   const [rollingReplay, setRollingReplay] = useState(false);
-  const [optimistic, setOptimistic] = useState<{ version: number; game: NonNullable<RoomView['state']>; purchase?: PurchaseFeedback } | null>(null);
+  const [optimistic, setOptimistic] = useState<{ version: number; game: NonNullable<RoomView['state']> } | null>(null);
   const requestInFlight = useRef(false);
   const resumeRoomSync = useRef<(() => void) | null>(null);
   const presentedPurchase = useRef<PurchaseFeedback | null>(null);
+  const purchaseToPresent = useRef<PurchaseFeedback | null>(null);
+  const purchasePause = useRef<PurchasePause | null>(null);
   const localRollStarted = useRef<number | null>(null);
   const [displayRoll, setDisplayRoll] = useState(() => initialRoom.state?.log.map(readRoll).filter((roll) => roll !== null).at(-1));
   const [cardReveal, setCardReveal] = useState<{ id: string; deck: string; deckId: string; text: string; player: string } | null>(null);
@@ -84,8 +88,13 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const [soundOn, setSoundOn] = useState(() => { try { return localStorage.getItem('riskit-sound') !== 'off'; } catch { return true; } });
   const previousChat = useRef(initialRoom.chat);
   const previousSeats = useRef(initialRoom.seats);
-  const receiveRoom = useCallback((next: RoomView) => {
+  const receiveRoom = useCallback(function receive(next: RoomView) {
     if (next.version <= latestRoom.current.version) return;
+    const pause = purchasePause.current;
+    if (pause && next.state?.holdings[pause.space]?.owner === pause.actor) {
+      void pause.ready.then(() => receive(next));
+      return;
+    }
     latestRoom.current = next;
     setRoom(next);
   }, []);
@@ -204,12 +213,14 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   }, []);
 
   useLayoutEffect(() => {
-    const purchase = optimistic?.purchase;
-    if (!purchase || optimistic.version !== room.version || presentedPurchase.current === purchase) return;
+    const purchase = purchaseToPresent.current;
+    const game = optimistic?.version === room.version ? optimistic.game : room.state;
+    if (!purchase || game?.holdings[purchase.space]?.owner !== purchase.actor) return;
+    purchaseToPresent.current = null;
     presentedPurchase.current = purchase;
     if (purchase.cash.amount) showCashChanges({ [purchase.actor]: purchase.cash });
     playSound('purchase');
-  }, [optimistic, room.version, showCashChanges]);
+  }, [optimistic, room.state, room.version, showCashChanges]);
 
   async function send(body: Record<string, unknown>) {
     if (requestInFlight.current) return false;
@@ -218,6 +229,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     const command = body.command as { type?: string; spaceId?: string; mortgage?: boolean; tradeId?: string } | undefined;
     const isRoll = body.type === 'act' && command?.type === 'roll';
     let purchase: PurchaseFeedback | undefined;
+    let pause: PurchasePause | undefined;
     const rollStarted = performance.now();
     if (isRoll) {
       if (rollTimer.current !== null) window.clearTimeout(rollTimer.current);
@@ -236,8 +248,28 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
         const actor = room.yourSeatId;
         const space = room.state.pendingSpace;
         const amount = preview.players[preview.current].cash - room.state.players[room.state.current].cash;
-        purchase = { space, actor, entry, cash: { amount, version: room.version + 1, purchasedSpace: space } };
-        setOptimistic({ version: room.version, game: preview, purchase });
+        const feedback = { space, actor, entry, cash: { amount, version: room.version + 1, purchasedSpace: space } };
+        purchase = feedback;
+        let finish!: () => void;
+        const ready = new Promise<void>((resolve) => { finish = resolve; });
+        const endPause = () => {
+          window.clearTimeout(timer);
+          purchasePause.current = null;
+          finish();
+        };
+        // Run the network request during the pause. A fast confirmation still follows the same reveal.
+        const timer = window.setTimeout(() => {
+          const latest = latestRoom.current;
+          if (latest.state?.pendingSpace === space) {
+            const game = latest.version === room.version ? preview : previewPurchase(latest.state, actor);
+            if (game) {
+              purchaseToPresent.current = feedback;
+              setOptimistic({ version: latest.version, game });
+            }
+          }
+          endPause();
+        }, purchaseRevealDelay);
+        pause = purchasePause.current = { space, actor, ready, finish: endPause };
       }
     }
     try {
@@ -253,9 +285,12 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
         if (!reviewStillMatches && (JSON.stringify(latest.state) !== JSON.stringify(room.state) || JSON.stringify(latest.settings) !== JSON.stringify(room.settings))) throw cause;
         next = await roomRequest<RoomView>({ ...body, version: latest.version, roomId: room.id, requestId: crypto.randomUUID() });
       }
+      if (pause) await pause.ready;
       receiveRoom(next);
       return true;
     } catch (cause) {
+      pause?.finish();
+      if (purchase && purchaseToPresent.current === purchase) purchaseToPresent.current = null;
       if (purchase && presentedPurchase.current === purchase) {
         presentedPurchase.current = null;
         const failed = purchase;
@@ -372,6 +407,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     }, duration);
   }
   useEffect(() => () => {
+    purchasePause.current?.finish();
     if (motionTimer.current !== null) window.clearTimeout(motionTimer.current);
     if (revealTimer.current !== null) window.clearTimeout(revealTimer.current);
     if (rollTimer.current !== null) window.clearTimeout(rollTimer.current);

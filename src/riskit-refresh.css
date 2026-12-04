@@ -19,7 +19,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .home-lobby{position:relative;isolation:isolate;overflow:hidden;min-height:calc(100vh - 66px);padding:40px 20px 90px}
 .home-die{width:120px;height:120px;background:none;box-shadow:none;transform:rotate(-8deg);border-radius:0;display:grid;place-items:center}
 .home-die .die-scene{--die-size:90px}
-.home-lobby h1{font:900 clamp(64px,8vw,92px)/1 'DM Sans',sans-serif;letter-spacing:-5px;margin:18px 0 0}
+.home-lobby h1{font:900 clamp(64px,8vw,92px)/1 'DM Sans',sans-serif;letter-spacing:-.045em;margin:18px 0 0}
 .home-lobby h1 span{color:var(--accent)}
 .home-lobby>input{margin-top:54px;background:var(--surface);border:1px solid var(--control-line)}
 .home-lobby>input::placeholder{color:var(--muted)}
