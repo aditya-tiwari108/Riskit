@@ -95,13 +95,13 @@ function playTap(context: AudioContext, destination: AudioNode, at: number, pitc
 export function playSound(kind: Sound, delay = 0) {
   const context = audio;
   const destination = output;
-  if (!soundEnabled() || !context || !destination || (context.state !== 'running' && !resuming)) return;
+  if (!soundEnabled() || !context || !destination || (context.state !== 'running' && !resuming)) return false;
   const scheduledAt = context.currentTime + delay;
   const revision = muteRevision;
   if (kind === 'move' || kind === 'land') {
     const [pitch, strength] = taps[kind];
     try { playTap(context, destination, scheduledAt, pitch, strength); } catch { /* Audio is optional. */ }
-    return;
+    return true;
   }
   const started = performance.now();
   void Promise.all([loadClip(context, clips[kind]), resuming]).then(([buffer]) => {
@@ -110,7 +110,8 @@ export function playSound(kind: Sound, delay = 0) {
     source.buffer = buffer;
     source.connect(destination);
     source.onended = () => { playing.delete(source); source.disconnect(); };
-    source.start(Math.max(context.currentTime, scheduledAt));
+    source.start(Math.max(context.currentTime, scheduledAt), 0);
     playing.add(source);
   }).catch(() => { /* Sound must never delay or interrupt a turn. */ });
+  return true;
 }

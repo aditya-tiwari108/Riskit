@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeft, ArrowRight, Dice5, KeyRound, UsersRound } from 'lucide-react';
-import { upgradeLegacyMap } from './game/classic-map';
-import { fourFrontiers } from './game/preset-boards';
+import { classicMap, upgradeLegacyMap } from './game/classic-map';
+import { fourFrontiers, legacyDefaultFrontiers } from './game/preset-boards';
 import { defaultSettings, type BoardMap } from './game/types';
 import { validateMap } from './game/validate-map';
 import { MapEditor } from './MapEditor';
 import { OnlineGame } from './OnlineGame';
 import { Die } from './Die';
 import { HomeArtwork } from './HomeArtwork';
-import { onlineConfigured, readInvitation, roomRequest, type RoomView } from './client/online';
+import { invitation, onlineConfigured, readInvitation, roomRequest, trackRoomTab, type RoomView } from './client/online';
+import { unlockSound } from './client/sound';
 import { parseInvitation, type Invitation } from './client/invitation-code';
 import type { PublicRoom } from './server/rooms';
 import { rankedRooms } from './client/matchmaking';
@@ -26,8 +27,12 @@ const clone = <T,>(item: T): T => structuredClone(item);
 function App() {
   const [view, setView] = useState<View>('home');
   const [map, setMap] = useState<BoardMap>(() => {
-    try { const saved = parseMap(JSON.parse(localStorage.getItem('riskit-map-v1') ?? 'null')); return saved ? upgradeLegacyMap(saved) : clone(fourFrontiers); }
-    catch { return clone(fourFrontiers); }
+    try {
+      const saved = parseMap(JSON.parse(localStorage.getItem('riskit-map-v1') ?? 'null'));
+      // Four Frontiers was saved on first load even when the editor had never been opened.
+      const wasDefault = saved && [fourFrontiers, legacyDefaultFrontiers].some((preset) => JSON.stringify(saved) === JSON.stringify(parseMap(preset)));
+      return saved && !wasDefault ? upgradeLegacyMap(saved) : clone(classicMap);
+    } catch { return clone(classicMap); }
   });
   const settings = defaultSettings;
   const [nickname, setNickname] = useState(() => { try { return localStorage.getItem('riskit-nickname') ?? ''; } catch { return ''; } });
@@ -39,12 +44,15 @@ function App() {
   const [publicRooms, setPublicRooms] = useState<PublicRoom[]>([]);
   const [showJoin, setShowJoin] = useState(false);
   const [joinLink, setJoinLink] = useState('');
+  const activeRoomId = onlineRoom?.id;
+  useEffect(() => activeRoomId ? trackRoomTab(activeRoomId) : undefined, [activeRoomId]);
   useEffect(() => { try { localStorage.setItem('riskit-map-v1', JSON.stringify(map)); } catch { /* Export remains available if browser storage is unavailable. */ } }, [map]);
   const errors = validateMap(map);
   const openRoom = (room: RoomView, secret: string | null) => {
     setOnlineRoom(room); setInviteSecret(secret); setPendingInvite(null); setView('online');
     try { localStorage.setItem('riskit-last-room', room.id); localStorage.setItem('riskit-nickname', nickname.trim()); if (secret) localStorage.setItem(`riskit-invite-${room.id}`, secret); } catch { /* The active room still works without local storage. */ }
-    if (location.hash || location.pathname.startsWith('/join/')) history.replaceState(null, '', '/');
+    if (secret) history.replaceState(null, '', invitation(room.id, secret));
+    else if (location.hash || location.pathname.startsWith('/join/')) history.replaceState(null, '', '/');
   };
   const browseRooms = async () => {
     setView('browse'); setOnlineError(''); setConnecting(true);
@@ -55,6 +63,7 @@ function App() {
   const connect = async (mode: 'create' | 'join' | 'resume' | 'public' | 'match', publicRoomId?: string, invite?: Invitation) => {
     if (!nickname.trim() && mode !== 'resume') { setOnlineError('Enter a nickname first.'); return; }
     setConnecting(true); setOnlineError('');
+    unlockSound();
     try {
       if (mode === 'match') {
         const rooms = rankedRooms(await roomRequest<PublicRoom[]>({ type: 'list' }));
@@ -66,7 +75,7 @@ function App() {
             if (!(cause instanceof Error) || !cause.message.toLowerCase().includes('unavailable')) throw cause;
           }
         }
-        const result = await roomRequest<{ room: RoomView; inviteSecret: string }>({ type: 'create', name: nickname.trim(), map: fourFrontiers, settings: { ...settings, privateRoom: false, startingCash: fourFrontiers.startCash } });
+        const result = await roomRequest<{ room: RoomView; inviteSecret: string }>({ type: 'create', name: nickname.trim(), map: classicMap, settings: { ...settings, privateRoom: false, startingCash: classicMap.startCash } });
         openRoom(result.room, result.inviteSecret);
       } else if (mode === 'create') {
         const result = await roomRequest<{ room: RoomView; inviteSecret: string }>({ type: 'create', name: nickname.trim(), map, settings: { ...settings, startingCash: map.startCash } });
@@ -100,7 +109,7 @@ function App() {
     {view === 'editor' && <MapEditor map={map} errors={errors} author={nickname.trim() || 'Guest'}
       backLabel={onlineRoom ? 'Back to room' : 'Back home'} onBack={() => setView(onlineRoom ? 'online' : 'home')} onChange={setMap} />}
     {view === "browse" && <main className="page"><button className="back" onClick={() => setView("home")}><ArrowLeft size={16} /> Back home</button><div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> FIND A TABLE</div><h1>Public rooms<span className="brand-dot">.</span></h1><p>Join a waiting game or start your own table.</p></div><button className="outline-button" disabled={connecting} onClick={() => void browseRooms()}>Refresh rooms</button></div><section className="panel public-rooms"><label htmlFor="browse-nickname">Your nickname</label><input id="browse-nickname" maxLength={30} value={nickname} onChange={(event) => setNickname(event.target.value)} />{onlineError && <p className="online-error" role="alert">{onlineError}</p>}{connecting ? <p>Loading rooms…</p> : publicRooms.length ? publicRooms.map((room) => <div className="public-room" key={room.id}><div><strong>{room.hostName}’s table</strong><p>{room.mapName} · {room.players}/{room.maxPlayers} players</p></div><button className="outline-button" disabled={!nickname.trim()} onClick={() => void connect("public", room.id)}>Join room <ArrowRight size={15} /></button></div>) : <p className="muted">No public rooms are waiting right now.</p>}</section></main>}
-    {view === "online" && onlineRoom && <OnlineGame initialRoom={onlineRoom} inviteSecret={inviteSecret} savedMap={map} onEditMap={(room) => { setOnlineRoom(room); setView("editor"); }} onExit={() => { setOnlineRoom(null); setView("home"); }} />}
+    {view === "online" && onlineRoom && <OnlineGame initialRoom={onlineRoom} inviteSecret={inviteSecret} savedMap={map} onEditMap={(room) => { setOnlineRoom(room); setView("editor"); }} onExit={() => { history.replaceState(null, '', '/'); setOnlineRoom(null); setView("home"); }} />}
   </div>;
 }
 

@@ -81,6 +81,12 @@ export const fourFrontiers = board(
   ], [credits('festival', 'A festival books your travel group.', 105), credits('grant', 'Your local guide wins a prize.', 85)]),
 );
 
+export const legacyDefaultFrontiers: BoardMap = {
+  ...fourFrontiers,
+  description: 'Every edge is one country-sized set. Travel stops, utilities, and draws break up the cities.',
+  spaces: fourFrontiers.spaces.map((space) => space.type === 'jail' ? { ...space, name: 'Jail / visiting' } : space),
+};
+
 export const fortuneBelt = board(
   'Fortune Belt', 'Two-city sets and twelve Surprise or Treasure spaces.',
   { board: '#1b1927', accent: '#e0b365' }, 180,

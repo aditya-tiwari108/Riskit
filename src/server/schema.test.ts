@@ -94,3 +94,33 @@ it('recycles one oldest unused room per creation and protects active games', asy
     expect((await db.query('select id from public.riskit_rooms')).rows).toHaveLength(10);
   } finally { await db.close(); }
 }, 30000);
+
+it('expires closed rooms after the grace period and keeps rooms with an open tab', async () => {
+  const db = new PGlite();
+  const untracked = '20000000-0000-4000-8000-000000000002';
+  const first = '30000000-0000-4000-8000-000000000001';
+  const second = '30000000-0000-4000-8000-000000000002';
+  const track = (connection: string, closed: boolean) => db.query('select public.riskit_track_room_connection($1::uuid,$2::uuid,$3::uuid,$4)', [roomId, host, connection, closed]);
+  const expire = async () => (await db.query<{ count: number }>('select public.riskit_expire_closed_rooms() as count')).rows[0].count;
+  const age = (minutes: number) => db.query("update public.riskit_rooms set updated_at = now() - $2::integer * interval '1 minute' where id = $1::uuid", [roomId, minutes]);
+  try {
+    await initializeRooms(db);
+    const migration = readFileSync('supabase/migrations/20261204063500_closed_room_cleanup.sql', 'utf8');
+    await db.exec(migration.split('create extension if not exists pg_cron')[0]);
+    await db.exec('set role service_role');
+    for (const id of [roomId, untracked]) await db.query('select public.riskit_create_room($1::jsonb)', [JSON.stringify(roomFixture(id))]);
+    await track(first, true);
+    await track(first, false); // Reordered delivery cannot reopen the old tab.
+    await age(14);
+    expect(await expire()).toBe(0);
+    await track(second, false);
+    await age(16);
+    expect(await expire()).toBe(0);
+    await track(second, true);
+    expect(await expire()).toBe(0);
+    await age(16);
+    expect(await expire()).toBe(1);
+    expect((await db.query('select id from public.riskit_rooms')).rows).toEqual([{ id: untracked }]);
+    expect((await db.query('select room_id from public.riskit_room_connections')).rows).toHaveLength(0);
+  } finally { await db.close(); }
+}, 30000);

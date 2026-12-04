@@ -17,7 +17,7 @@ import type { BoardMap, Space } from './game/types';
 import { boardStyle } from './board-color';
 import { spacesPerSide, tileEdge, tilePosition } from './game/board-geometry';
 import { cardPath, jailPath, newLogEntries, readRoll, rollPath, slideDuration, slideKeyframes } from './game/visual-motion';
-import { previewMortgage } from './client/optimistic';
+import { previewMortgage, previewPurchase } from './client/optimistic';
 import { playSound, setSoundEnabled, unlockSound } from './client/sound';
 import { mentionsPlayer, outcomeCue } from './client/game-cues';
 import { tradeAcceptanceAllowed } from './game/turns';
@@ -40,6 +40,8 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const [rollingReplay, setRollingReplay] = useState(false);
   const [optimistic, setOptimistic] = useState<{ version: number; game: NonNullable<RoomView['state']> } | null>(null);
   const requestInFlight = useRef(false);
+  const resumeRoomSync = useRef<(() => void) | null>(null);
+  const soundedPurchase = useRef<{ space: string; actor: string; entry: string } | null>(null);
   const localRollStarted = useRef<number | null>(null);
   const [displayRoll, setDisplayRoll] = useState(() => initialRoom.state?.log.map(readRoll).filter((roll) => roll !== null).at(-1));
   const [cardReveal, setCardReveal] = useState<{ id: string; deck: string; deckId: string; text: string; player: string } | null>(null);
@@ -76,35 +78,56 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const [showTrade, setShowTrade] = useState(false);
   const [showReview, setShowReview] = useState(false);
   const latestRoom = useRef(room);
-  latestRoom.current = room;
   const [copied, setCopied] = useState(false);
   const [soundOn, setSoundOn] = useState(() => { try { return localStorage.getItem('riskit-sound') !== 'off'; } catch { return true; } });
   const previousChat = useRef(initialRoom.chat);
   const previousSeats = useRef(initialRoom.seats);
+  const receiveRoom = useCallback((next: RoomView) => {
+    if (next.version <= latestRoom.current.version) return;
+    latestRoom.current = next;
+    setRoom(next);
+  }, []);
   const refresh = useCallback(async () => {
     try {
       const latest = await roomRequest<RoomView>({ type: 'get', roomId: initialRoom.id });
-      setRoom((current) => latest.version > current.version ? latest : current);
+      receiveRoom(latest);
       setConnectionError(false);
-    } catch { setConnectionError(true); }
-  }, [initialRoom.id]);
+      return latest.version;
+    } catch { setConnectionError(true); return null; }
+  }, [initialRoom.id, receiveRoom]);
+
 
   useEffect(() => {
     const roomId = initialRoom.id;
     let disposed = false;
     let timer: number | undefined;
+    let retry: number | undefined;
+    let retries = 0;
     let checking = false;
-    let fetchingVersion = -1;
-    let lastNotification = -Infinity;
+    let subscribed = false;
+    let fetchingRoom = false;
+    let requestedVersion = latestRoom.current.version;
 
     async function refreshVersion(version: number) {
-      if (disposed || version <= latestRoom.current.version || version <= fetchingVersion) return;
-      fetchingVersion = version;
-      try { await refresh(); }
-      finally { if (version === fetchingVersion) fetchingVersion = -1; }
+      if (version > requestedVersion) retries = 0;
+      requestedVersion = Math.max(requestedVersion, version);
+      if (disposed || fetchingRoom || requestInFlight.current || requestedVersion <= latestRoom.current.version) return;
+      window.clearTimeout(retry);
+      fetchingRoom = true;
+      try {
+        while (!disposed && requestedVersion > latestRoom.current.version) {
+          const target = requestedVersion;
+          const received = await refresh();
+          if (received === null || (received < target && requestedVersion === target)) {
+            if (!disposed && retries < 3) retry = window.setTimeout(() => void refreshVersion(requestedVersion), 500 * 2 ** retries++);
+            break;
+          }
+          retries = 0;
+        }
+      } finally { fetchingRoom = false; }
     }
 
-    // Recover missed WebSocket messages with a one-row version check.
+    // Check the latest version when a live connection resumes or is temporarily unavailable.
     async function checkVersion() {
       if (checking || disposed) return;
       checking = true;
@@ -127,32 +150,35 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     }
 
     function scheduleCheck() {
-      if (disposed) return;
-      const delay = performance.now() - lastNotification < 2000 ? 2000 : 1080;
+      window.clearTimeout(timer);
+      if (disposed || subscribed || document.hidden || !navigator.onLine) return;
       timer = window.setTimeout(async () => {
         await checkVersion();
         scheduleCheck();
-      }, delay);
+      }, supabase ? 3000 : 750);
     }
 
     const channel = supabase?.channel(`riskit-room-${roomId}`, { config: { postgres_changes_options: { wait: true } } })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'riskit_updates', filter: `room_id=eq.${roomId}` }, (event) => {
-        lastNotification = performance.now();
         void refreshVersion(event.new.version);
       }).subscribe((status) => {
-        if (status === 'SUBSCRIBED') void checkVersion();
-        else lastNotification = -Infinity;
+        subscribed = status === 'SUBSCRIBED';
+        if (subscribed) void checkVersion();
+        scheduleCheck();
       });
-    const onVisible = () => { if (!document.hidden) void checkVersion(); };
-    window.addEventListener('online', checkVersion);
-    document.addEventListener('visibilitychange', onVisible);
+    const reconnect = () => { if (!document.hidden) void checkVersion(); scheduleCheck(); };
+    resumeRoomSync.current = () => { void refreshVersion(requestedVersion); };
+    window.addEventListener('online', reconnect);
+    document.addEventListener('visibilitychange', reconnect);
     scheduleCheck();
 
     return () => {
       disposed = true;
+      resumeRoomSync.current = null;
       window.clearTimeout(timer);
-      window.removeEventListener('online', checkVersion);
-      document.removeEventListener('visibilitychange', onVisible);
+      window.clearTimeout(retry);
+      window.removeEventListener('online', reconnect);
+      document.removeEventListener('visibilitychange', reconnect);
       if (channel) void supabase?.removeChannel(channel);
     };
   }, [initialRoom.id, refresh]);
@@ -182,6 +208,14 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       const preview = previewMortgage(room.state, room.yourSeatId, command.spaceId, command.mortgage);
       if (preview) { setOptimistic({ version: room.version, game: preview }); playSound(command.mortgage ? 'mortgage' : 'unmortgage'); }
     }
+    if (body.type === 'act' && command?.type === 'buy' && room.state?.pendingSpace && room.yourSeatId) {
+      const preview = previewPurchase(room.state, room.yourSeatId);
+      const entry = preview?.log.at(-1);
+      if (preview && entry) {
+        setOptimistic({ version: room.version, game: preview });
+        if (playSound('purchase')) soundedPurchase.current = { space: room.state.pendingSpace, actor: room.yourSeatId, entry };
+      }
+    }
     try {
       let next: RoomView;
       try {
@@ -195,11 +229,12 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
         if (!reviewStillMatches && (JSON.stringify(latest.state) !== JSON.stringify(room.state) || JSON.stringify(latest.settings) !== JSON.stringify(room.settings))) throw cause;
         next = await roomRequest<RoomView>({ ...body, version: latest.version, roomId: room.id, requestId: crypto.randomUUID() });
       }
-      setRoom((current) => next.version >= current.version ? next : current);
+      receiveRoom(next);
       return true;
-    } catch (cause) { setOptimistic(null); const message = cause instanceof Error ? cause.message : 'Could not complete that action.'; if (body.type !== 'continue-bots' || !message.includes('refresh')) setError(message); await refresh(); return false; }
+    } catch (cause) { if (command?.type === 'buy') soundedPurchase.current = null; setOptimistic(null); const message = cause instanceof Error ? cause.message : 'Could not complete that action.'; if (body.type !== 'continue-bots' || !message.includes('refresh')) setError(message); await refresh(); return false; }
     finally {
       setOptimistic(null); requestInFlight.current = false; setBusy(false);
+      resumeRoomSync.current?.();
       if (isRoll) rollTimer.current = window.setTimeout(() => {
         setRolling(false);
         localRollStarted.current = null;
@@ -210,7 +245,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const sendMessage = async (text: string) => {
     try {
       const next = await roomRequest<RoomView>({ type: 'chat', roomId: room.id, requestId: crypto.randomUUID(), text });
-      setRoom((current) => next.version >= current.version ? next : current);
+      receiveRoom(next);
       playSound('chatOut'); return true;
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not send your message.'); return false; }
   };
@@ -223,7 +258,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       try { if (localStorage.getItem('riskit-last-room') === room.id) localStorage.removeItem('riskit-last-room'); } catch { /* Leaving succeeded even if storage is unavailable. */ }
       onExit();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not leave the room.'); }
-    finally { requestInFlight.current = false; setBusy(false); }
+    finally { requestInFlight.current = false; setBusy(false); resumeRoomSync.current?.(); }
   };
   const game = optimistic?.version === room.version ? optimistic.game : room.state;
   const me = game?.players.find((player) => player.id === room.yourSeatId);
@@ -380,7 +415,10 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
         (previous.buildings !== holding.buildings || (holding.owner !== room.yourSeatId && previous.mortgaged !== holding.mortgaged));
     });
     const cashIncrease = changes.some(([id, change]) => id === room.yourSeatId && change.amount > 0);
-    const cue = outcomeCue(newLog, {
+    const purchase = soundedPurchase.current;
+    const heardPurchase = purchase && game.holdings[purchase.space]?.owner === purchase.actor && newLog.includes(purchase.entry);
+    if (heardPurchase) soundedPurchase.current = null;
+    const cue = outcomeCue(heardPurchase ? newLog.filter((entry) => entry !== purchase.entry) : newLog, {
       turnStarted,
       finished: game.phase === 'finished' && old?.phase !== 'finished' ? game.winner === room.yourSeatId ? 'win' : 'loss' : undefined,
       auctionStarted: Boolean(game.auction && (!old?.auction || game.pendingSpace !== old.pendingSpace)),

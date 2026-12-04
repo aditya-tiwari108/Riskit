@@ -15,6 +15,7 @@ const bodySchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('chat'), roomId: uuid, requestId: uuid, text: z.string().min(1).max(300) }),
   z.strictObject({ type: z.literal('list') }),
   z.strictObject({ type: z.literal(['leave-lobby', 'leave-room']), roomId: uuid }),
+  z.strictObject({ type: z.literal('room-connection'), roomId: uuid, connectionId: uuid, closed: z.boolean() }),
   z.strictObject({ type: z.literal('add-bot'), roomId: uuid, name: z.string(), requestId: uuid }),
   z.strictObject({ type: z.literal('remove-bot'), roomId: uuid, seatId: uuid, requestId: uuid }),
   z.strictObject({ type: z.literal('update-lobby'), roomId: uuid, version: z.number().int().min(0), requestId: uuid, settings: z.unknown(), map: z.unknown() }),
@@ -54,6 +55,9 @@ export default {
         case 'chat': return json(await sendChat(store, user, payload.roomId, payload.requestId, payload.text));
         case 'list': return json(await listPublicRooms(store));
         case 'leave-lobby': case 'leave-room': return json(await leaveRoom(store, user, payload.roomId));
+        case 'room-connection':
+          await store.trackConnection(payload.roomId, user, payload.connectionId, payload.closed);
+          return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
         case 'add-bot': return json(await addBot(store, user, payload.roomId, payload.name, payload.requestId));
         case 'remove-bot': return json(await removeBot(store, user, payload.roomId, payload.seatId, payload.requestId));
         case 'update-lobby': return json(await updateLobby(store, user, payload.roomId, payload.version, payload.requestId, payload));

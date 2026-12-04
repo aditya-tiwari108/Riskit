@@ -9,10 +9,10 @@ import { fortuneBelt, fourFrontiers, landmarkStakes } from './preset-boards';
 type CatalogMap = { id: string; map: BoardMap };
 
 export const mapPresets: readonly CatalogMap[] = [
+  { id: 'grand-tour', map: classicMap },
   { id: 'four-frontiers', map: fourFrontiers },
   { id: 'fortune-belt', map: fortuneBelt },
   { id: 'landmark-stakes', map: landmarkStakes },
-  { id: 'grand-tour', map: classicMap },
 ];
 
 export const featuredCommunityMaps: readonly CatalogMap[] = [

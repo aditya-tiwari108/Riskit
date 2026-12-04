@@ -60,13 +60,14 @@ export function newGame(map: BoardMap, settings: GameSettings, players: Array<{ 
   };
 }
 
-const currentPlayer = (state: GameState) => state.players[state.current];
-function cloneState(state: GameState): GameState {
+type CurrentTurn = Pick<GameState, 'players' | 'current' | 'phase'>;
+const currentPlayer = (state: CurrentTurn) => state.players[state.current];
+function cloneState<T extends Pick<GameState, 'log'>>(state: T): T {
   const copy = structuredClone(state);
   if (copy.log.length > 100) copy.log = copy.log.slice(-100);
   return copy;
 }
-function assertActor(state: GameState, actor: string, phase: TurnPhase) {
+function assertActor(state: CurrentTurn, actor: string, phase: TurnPhase) {
   if (state.phase !== phase || currentPlayer(state).id !== actor || currentPlayer(state).bankrupt) throw new Error('This action is not available.');
 }
 function sendToJail(state: GameState, player: Player) {
@@ -315,7 +316,7 @@ export function useJailCard(state: GameState, actor: string, index: number): Gam
   return next;
 }
 
-export function buyProperty(state: GameState, actor: string): GameState {
+export function buyProperty<T extends CurrentTurn & Pick<GameState, 'map' | 'holdings' | 'pendingSpace' | 'log'>>(state: T, actor: string): T {
   assertActor(state, actor, 'buy'); const next = cloneState(state); const player = currentPlayer(next);
   const space = next.map.spaces.find((item) => item.id === next.pendingSpace);
   if (!space || !('price' in space) || next.holdings[space.id]?.owner || player.cash < space.price) throw new Error('Property cannot be purchased.');

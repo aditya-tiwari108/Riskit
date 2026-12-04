@@ -36,6 +36,11 @@ export class SupabaseRoomStore implements RoomStore {
     if (error) throw new Error('Could not leave the room.');
   }
 
+  async trackConnection(id: string, userId: string, connectionId: string, closed: boolean): Promise<void> {
+    const { error } = await this.db.rpc('riskit_track_room_connection', { p_room_id: id, p_user_id: userId, p_connection_id: connectionId, p_closed: closed });
+    if (error) throw new Error('Could not update the room connection.');
+  }
+
   async compareAndSwap(id: string, expectedVersion: number, next: StoredRoom, requestId: string): Promise<'saved' | 'conflict' | 'duplicate'> {
     const { data, error } = await this.db.rpc('riskit_save_room', { p_room_id: id, p_expected_version: expectedVersion, p_room: next, p_request_id: requestId });
     if (error || !['saved', 'conflict', 'duplicate'].includes(data)) throw new Error('Could not save the room.');

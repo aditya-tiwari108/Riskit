@@ -1,7 +1,13 @@
 import type { RoomView } from './online';
 import { mortgageError, mortgageValue, unmortgageCost } from '../game/economy';
+import { buyProperty } from '../game/turns';
 
 type VisibleGame = NonNullable<RoomView['state']>;
+
+export function previewPurchase(game: VisibleGame, actor: string): VisibleGame | null {
+  try { return buyProperty(game, actor); }
+  catch { return null; }
+}
 
 // Use the same validation and values as the server, without inventing hidden deck data.
 export function previewMortgage(game: VisibleGame, actor: string, spaceId: string, mortgage: boolean): VisibleGame | null {
