@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, leaveLobby, listPublicRooms, removeBot, selectToken, sendChat, startRoom, updateLobby } from '../src/server/rooms.ts';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, leaveLobby, listPublicRooms, removeBot, RoomCreationLimit, selectToken, sendChat, startRoom, updateLobby } from '../src/server/rooms.ts';
 import { SupabaseRoomStore } from '../src/server/supabase-store.ts';
 import { handleMapRequest, mapRequests } from '../src/server/map-library.ts';
 import { supabaseMaps } from '../src/server/supabase-maps.ts';
@@ -64,6 +64,7 @@ export default {
       }
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'The request could not be completed.';
+      if (cause instanceof RoomCreationLimit) return json({ error: message }, 429);
       if (message.includes('refresh')) return json({ error: message }, 409);
       if (message.includes('access denied') || message.includes('invitation invalid')) return json({ error: 'Room unavailable or access denied.' }, 403);
       if (cause instanceof z.ZodError) return json({ error: 'Invalid request.' }, 400);

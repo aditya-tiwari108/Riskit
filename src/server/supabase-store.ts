@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PublicRoom, RoomStore, StoredRoom } from './rooms';
-import { RoomIdConflict } from './rooms.ts';
+import { RoomCreationLimit, RoomIdConflict } from './rooms.ts';
 
 /** Service-role client only. Never import or instantiate this adapter in browser code. */
 export class SupabaseRoomStore implements RoomStore {
@@ -9,6 +9,7 @@ export class SupabaseRoomStore implements RoomStore {
   async create(room: StoredRoom) {
     const { error } = await this.db.rpc('riskit_create_room', { p_room: room });
     if (error?.code === '23505') throw new RoomIdConflict();
+    if (error?.code === 'P0001' && error.message === 'Room creation limit reached') throw new RoomCreationLimit();
     if (error) throw new Error('Could not create the room.');
   }
 

@@ -39,6 +39,11 @@ async function idFromCode(code: string): Promise<string> {
 }
 
 export class RoomIdConflict extends Error {}
+export class RoomCreationLimit extends Error {
+  constructor() {
+    super('You’ve reached the limit of 10 rooms in 24 hours. You can still join an existing room.');
+  }
+}
 function requireMember(room: StoredRoom | null, userId: string): { room: StoredRoom; seat: Seat } {
   const seat = room?.seats.find((item) => item.userId === userId && !item.isBot);
   if (!room || !seat) throw new Error('Room not found or access denied.');
