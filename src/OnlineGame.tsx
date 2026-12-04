@@ -19,7 +19,7 @@ import { spacesPerSide, tileEdge, tilePosition } from './game/board-geometry';
 import { cardPath, jailPath, newLogEntries, readRoll, rollPath, slideDuration, slideKeyframes } from './game/visual-motion';
 import { previewMortgage, previewPurchase } from './client/optimistic';
 import { playSound, setSoundEnabled, unlockSound } from './client/sound';
-import { mentionsPlayer, outcomeCue } from './client/game-cues';
+import { mentionsPlayer, newlyCompletedPropertySets, outcomeCue } from './client/game-cues';
 import { tradeAcceptanceAllowed } from './game/turns';
 import { normalizeRoomCode } from './game/room-code';
 import { auctionBotOffer } from './game/auction';
@@ -29,6 +29,11 @@ type Props = { initialRoom: RoomView; inviteSecret: string | null; savedMap: Boa
 const dollars = (value: number) => `$${value.toLocaleString()}`;
 const diceReadTime = 180;
 const purchaseRevealDelay = 160;
+const setGlow = [
+  { filter: 'brightness(1) drop-shadow(0 0 0 transparent)' },
+  { filter: 'brightness(1.4) drop-shadow(0 0 8px var(--owner-color))', offset: .3 },
+  { filter: 'brightness(1) drop-shadow(0 0 0 transparent)' },
+];
 type Movement = { id: string; path: number[]; teleport: boolean };
 type Presentation = { readyAt: number; movement?: Movement; onArrival?: () => void };
 type CashChange = { amount: number; version: number; purchasedSpace?: string };
@@ -66,6 +71,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const [visualPositions, setVisualPositions] = useState<Record<string, number>>({});
   const visualPositionsRef = useRef<Record<string, number>>({});
   const previousGame = useRef(initialRoom.state);
+  const gameBoard = useRef<HTMLDivElement>(null);
   const attemptedDrawVersion = useRef<number | null>(null);
   const [requestedInspection, setInspection] = useState<Inspection | null>(null);
   const inspection = requestedInspection && room.map.spaces[requestedInspection.index]?.id === requestedInspection.spaceId
@@ -425,6 +431,12 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     const lastRoll = rolls.at(-1);
     const now = performance.now();
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (old && !reduced && gameBoard.current) {
+      const complete = newlyCompletedPropertySets(room.map, old.holdings, game.holdings);
+      for (const band of complete.size ? gameBoard.current.querySelectorAll<HTMLElement>('[data-property-set]') : []) {
+        if (complete.has(band.dataset.propertySet ?? '')) band.animate(setGlow, { duration: 300, easing: 'ease-out' });
+      }
+    }
     let readyAt = now;
     if (lastRoll) {
       setDisplayRoll(lastRoll);
@@ -602,7 +614,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
           onChange={(settings, map) => send({ type: 'update-lobby', version: room.version, settings, map })} onEditMap={() => onEditMap(room)} />
       </div>
     </div>}
-    {game && <div className="game-layout"><div className="room-left">{sharePanel}<RoomChat room={room} send={sendMessage} controls={roomControls} /></div><div className="board-column"><div className="game-board" style={boardStyle(room.map)}>{room.map.spaces.map((item, index) => {
+    {game && <div className="game-layout"><div className="room-left">{sharePanel}<RoomChat room={room} send={sendMessage} controls={roomControls} /></div><div className="board-column"><div ref={gameBoard} className="game-board" style={boardStyle(room.map)}>{room.map.spaces.map((item, index) => {
       const set = item.type === 'property' ? room.map.sets.find((group) => group.id === item.setId) : undefined;
       const price = tilePrice(item);
       const occupants = game.players.filter((player) => !player.bankrupt && (visualPositions[player.id] ?? player.position) === index);
@@ -610,7 +622,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       const owner = ownerIndex >= 0 ? game.players[ownerIndex] : null; const buildings = game.holdings[item.id]?.buildings ?? 0;
       const justPurchased = owner && cashChanges[owner.id]?.purchasedSpace === item.id;
       const style = { ...tilePosition(index, side), '--tile-accent': item.tileColor ?? set?.color ?? '#686185', '--owner-color': owner ? playerColor(owner.id) : undefined } as React.CSSProperties;
-      return <button key={item.id} data-tile-index={index} className={`game-tile tile-${item.type} ${item.tileColor ? 'custom-tile-color' : ''} ${tileEdge(index, side)} ${price ? 'has-price' : ''} ${item.flag ? 'has-flag' : ''} ${inspection?.index === index ? 'selected' : ''} ${owner ? 'is-owned' : ''} ${game.holdings[item.id]?.mortgaged ? 'is-mortgaged' : ''}`} style={style} onClick={(event) => inspect(index, event.currentTarget)} aria-haspopup="dialog" aria-expanded={inspection?.source === 'board' && inspection.index === index} title={item.name} aria-label={`${item.name}${owner ? `, owned by ${owner.name}` : ''}${buildings ? `, ${buildingLabel(buildings)}` : ''}${occupants.length ? `, players: ${occupants.map((player) => player.name).join(', ')}` : ''}`}><TileBackdrop space={item} theme={room.map.theme} /><span className="tile-color" style={{ background: set?.color ?? 'transparent' }} /><TileFace space={item} /><FlagBadge code={item.flag} />{price && (owner ? <span className={`tile-owner-band${justPurchased ? ' purchase-reveal' : ''}`} aria-hidden="true">
+      return <button key={item.id} data-tile-index={index} className={`game-tile tile-${item.type} ${item.tileColor ? 'custom-tile-color' : ''} ${tileEdge(index, side)} ${price ? 'has-price' : ''} ${item.flag ? 'has-flag' : ''} ${inspection?.index === index ? 'selected' : ''} ${owner ? 'is-owned' : ''} ${game.holdings[item.id]?.mortgaged ? 'is-mortgaged' : ''}`} style={style} onClick={(event) => inspect(index, event.currentTarget)} aria-haspopup="dialog" aria-expanded={inspection?.source === 'board' && inspection.index === index} title={item.name} aria-label={`${item.name}${owner ? `, owned by ${owner.name}` : ''}${buildings ? `, ${buildingLabel(buildings)}` : ''}${occupants.length ? `, players: ${occupants.map((player) => player.name).join(', ')}` : ''}`}><TileBackdrop space={item} theme={room.map.theme} /><span className="tile-color" style={{ background: set?.color ?? 'transparent' }} /><TileFace space={item} /><FlagBadge code={item.flag} />{price && (owner ? <span className={`tile-owner-band${justPurchased ? ' purchase-reveal' : ''}`} data-property-set={set?.id} aria-hidden="true">
         {buildings > 0 && <span className={`tile-improvements${buildings === 5 ? ' hotel' : ''}`}>
           {buildings === 5 ? <Hotel strokeWidth={2.5} /> : <><House strokeWidth={2.5} /><b>×{buildings}</b></>}
         </span>}
@@ -631,7 +643,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
             {displayRoll && !diceRolling && `${displayRoll.player} rolled ${displayDice[0]} and ${displayDice[1]}.`}
           </span>
         </div>
-        <section className="panel action-panel turn-actions" aria-label="Current turn">
+        <section className="panel action-panel turn-actions" data-action-pending={busy || undefined} aria-label="Current turn">
           {presentingTurn ? (
             <p className="turn-status" role="status">{diceRolling
               ? myTurn ? 'Rolling…' : `${current?.name} is rolling…`

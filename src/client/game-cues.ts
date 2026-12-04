@@ -1,4 +1,6 @@
 import type { Sound } from './sound';
+import { ownsSet, type Holdings } from '../game/economy';
+import type { BoardMap } from '../game/types';
 
 type CueContext = {
   turnStarted?: boolean;
@@ -26,6 +28,16 @@ export function outcomeCue(entries: string[], context: CueContext = {}): Sound |
   if (context.auctionStarted || matches(/ bid \$\d+\.$/)) return 'bid';
   if (context.incomeReceived || matches(/ passed Start and collected \$[1-9]\d*\.$| collected \$[1-9]\d* from Vacation\.$| received a \$[1-9]\d* rebate\.$/)) return 'income';
   if (context.turnStarted) return 'turn';
+}
+
+export function newlyCompletedPropertySets(map: BoardMap, before: Holdings, after: Holdings): Set<string> {
+  const completed = new Set<string>();
+  for (const space of map.spaces) {
+    if (space.type !== 'property' || completed.has(space.setId)) continue;
+    const owner = after[space.id]?.owner;
+    if (owner && owner !== before[space.id]?.owner && ownsSet(map, after, owner, space.setId)) completed.add(space.setId);
+  }
+  return completed;
 }
 
 export function mentionsPlayer(message: string, name: string) {

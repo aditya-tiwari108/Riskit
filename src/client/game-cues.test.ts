@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { mentionsPlayer, outcomeCue } from './game-cues';
+import { classicMap } from '../game/classic-map';
+import { mentionsPlayer, newlyCompletedPropertySets, outcomeCue } from './game-cues';
 
 it('gives rent its own landing cue even when the player collected salary en route', () => {
   const landing = [
@@ -32,4 +33,13 @@ it('only plays the mention cue for a matching @nickname', () => {
   expect(mentionsPlayer('Thanks, Casey.', 'Casey')).toBe(false);
   expect(mentionsPlayer('Hey @CaseyOther', 'Casey')).toBe(false);
   expect(mentionsPlayer('Thanks, @Élodie.', 'Élodie')).toBe(true);
+});
+
+it('identifies newly completed two- and three-property sets once', () => {
+  const owned = { owner: 'a', buildings: 0, mortgaged: false };
+  const partial = { cobbler: owned, harbor: owned, marina: owned, lighthouse: { ...owned, owner: 'b' } };
+  const complete = { ...partial, orchard: owned, lighthouse: owned };
+  expect(newlyCompletedPropertySets(classicMap, {}, partial).size).toBe(0);
+  expect(newlyCompletedPropertySets(classicMap, partial, complete)).toEqual(new Set(['umber', 'sky']));
+  expect(newlyCompletedPropertySets(classicMap, complete, { ...complete, orchard: { ...owned, mortgaged: true } }).size).toBe(0);
 });
