@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import { MemoryRoomStore } from './src/server/memory-store';
 import { memoryMaps } from './src/server/memory-maps.ts';
 import { handleMapRequest, mapRequestSchema } from './src/server/map-library.ts';
-import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, leaveRoom, listPublicRooms, removeBot, selectToken, sendChat, startRoom, updateLobby } from './src/server/rooms';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, leaveRoom, listPublicRooms, rematchRoom, removeBot, selectToken, sendChat, startRoom, updateLobby } from './src/server/rooms';
 
 // This opt-in development middleware is never part of the production application.
 export default defineConfig({
@@ -38,6 +38,7 @@ export default defineConfig({
             case 'update-lobby': result = await updateLobby(store, user, body.roomId, body.version, body.requestId, body); break;
             case 'select-token': result = await selectToken(store, user, body.roomId, body.requestId, body.token); break;
             case 'start': result = await startRoom(store, user, body.roomId, body.requestId); break;
+            case 'rematch': result = await rematchRoom(store, user, body.roomId, body.requestId); break;
             case 'act': result = await actInRoom(store, user, body.roomId, body.version, body.requestId, body.command); break;
             case 'continue-bots': result = await continueBots(store, user, body.roomId, body.version, body.requestId); break;
             default: throw new Error('Invalid request.');

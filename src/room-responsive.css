@@ -9,6 +9,7 @@
 .game-sidebar .player-row b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .owned-list button { min-width: 0; overflow-wrap: anywhere; }
 .owned-list button > span:not(.flag-badge, .owned-icon) { min-width: 0; }
+.owned-list small { flex: none; white-space: nowrap; }
 
 .online-page:is([data-room-layout="tablet"], [data-room-layout="phone"]) {
   --room-gutter: 12px;
@@ -52,6 +53,7 @@
   color: var(--ink);
 }
 .room-quick-button:hover { background: var(--raised); }
+.room-quick-chat { display:flex; justify-content:center; gap:6px; width:auto; padding-inline:12px; font-size:.85rem; border-radius:999px; }
 .room-quick-dot {
   position: absolute;
   inset: 5px 5px auto auto;
@@ -165,12 +167,18 @@ html:has(.room-drawer:modal) { overflow: hidden; }
 .phone-lobby-start { text-align: center; }
 .phone-lobby-start .primary { width: 100%; }
 
-.phone-sidebar-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-.phone-sidebar-tabs button { min-width: 0; min-height: 44px; padding: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: .78rem; font-weight: 700; overflow-wrap: anywhere; }
+.phone-sidebar-tabs { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.25fr) repeat(2,minmax(0,1fr)); gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.phone-sidebar-tabs button { min-width: 0; min-height: 44px; padding: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: clamp(.65rem,2.2vw,.78rem); font-weight: 700; overflow-wrap: anywhere; }
 .phone-sidebar-tabs button[aria-pressed="true"] { background: var(--raised); color: var(--ink); }
+.phone-sidebar-tabs button[data-unread] { background: var(--accent); color: var(--accent-ink); }
 .online-page[data-room-layout="phone"] .game-sidebar-panels[data-sidebar-tab="players"] > [data-sidebar-panel]:not([data-sidebar-panel="players"]),
 .online-page[data-room-layout="phone"] .game-sidebar-panels[data-sidebar-tab="properties"] > [data-sidebar-panel]:not([data-sidebar-panel="properties"]),
-.online-page[data-room-layout="phone"] .game-sidebar-panels[data-sidebar-tab="trades"] > [data-sidebar-panel]:not([data-sidebar-panel="trades"]) { display: none; }
+.online-page[data-room-layout="phone"] .game-sidebar-panels[data-sidebar-tab="trades"] > [data-sidebar-panel]:not([data-sidebar-panel="trades"]),
+.online-page[data-room-layout="phone"] .game-sidebar-panels[data-sidebar-tab="chat"] > [data-sidebar-panel]:not([data-sidebar-panel="chat"]) { display: none; }
+.phone-chat-panel .chat-panel { height:clamp(112px,calc(var(--room-height) - 182px),340px); }
+.phone-chat-panel .chat-compose { margin-top:6px; }
+.phone-chat-panel .chat-compose input { font-size:16px; }
+.phone-chat-panel .chat-compose button { width:44px; height:44px; flex:none; }
 .online-page:is([data-room-layout="tablet"], [data-room-layout="phone"]) .trade-panel button { min-height: 44px; }
 .online-page[data-room-layout="phone"] .trade-dialog {
   max-height: calc(100dvh - 16px);
@@ -208,6 +216,10 @@ html:has(.room-drawer:modal) { overflow: hidden; }
 }
 @media (orientation: landscape) and (width >= 460px) and (height > 290px) {
   .online-page[data-room-layout="phone"] .game-sidebar-panels { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .online-page[data-room-layout="phone"] .game-sidebar[data-chat-active] { height:var(--room-height); }
+  .online-page[data-room-layout="phone"] .game-sidebar[data-chat-active] .turn-actions { display:none; }
+  .online-page[data-room-layout="phone"] .game-sidebar-panels[data-sidebar-tab="chat"] { grid-template-rows:minmax(0,1fr); }
+  .online-page[data-room-layout="phone"] .phone-chat-panel .chat-panel { height:100%; }
 }
 @media (orientation: portrait), (width < 460px) {
   .online-page[data-room-layout="phone"] :is(.game-layout, .lobby-layout) { grid-template-columns: minmax(0, 1fr); max-width: 560px; }

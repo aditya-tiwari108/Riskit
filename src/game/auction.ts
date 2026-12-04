@@ -3,6 +3,8 @@ import type { GameState } from './turns';
 export const auctionOpeningMs = 10_000;
 export const auctionExtensionMs = 5_000;
 export const auctionBotDelayMs = 950;
+export const auctionReadyMs = 25_000;
+export const auctionStartDelayMs = 400;
 export const auctionRaises = [2, 10, 100] as const;
 export const maxAuctionBid = 1_000_000;
 

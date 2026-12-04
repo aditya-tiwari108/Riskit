@@ -20,16 +20,21 @@ type Props = {
   busy: boolean;
   error: string;
   playerColor: (id?: string) => string;
+  onReady: () => Promise<boolean>;
   onBid: (amount: number) => void;
 };
 
 const money = (amount: number) => `$${amount.toLocaleString()}`;
 
-export function AuctionDialog({ auction, map, settings, space, players, seatId, cash, clockOffset, busy, error, playerColor, onBid }: Props) {
+export function AuctionDialog({ auction, map, settings, space, players, seatId, cash, clockOffset, busy, error, playerColor, onReady, onBid }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [now, setNow] = useState(Date.now);
+  const readyCallback = useRef(onReady);
+  const needsReady = Boolean(seatId && auction.waiting?.players.includes(seatId));
   const leader = players.find((player) => player.id === auction.highestBidder);
+  const starting = now + clockOffset < (auction.startsAt ?? 0);
+  const waiting = Boolean(auction.waiting);
   const remaining = Math.max(0, auction.closesAt - now - clockOffset);
   const windowMs = auction.closesAt - auction.botBidAt + auctionBotDelayMs;
   const seconds = Math.ceil(remaining / 1000);
@@ -38,10 +43,43 @@ export function AuctionDialog({ auction, map, settings, space, players, seatId, 
   const set = space.type === 'property' ? map.sets.find((group) => group.id === space.setId) : undefined;
 
   useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => { readyCallback.current = onReady; }, [onReady]);
   useEffect(() => {
+    if (!needsReady) return;
+    let frame = 0;
+    let retry: number | undefined;
+    let disposed = false;
+    const queue = () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(retry);
+      if (document.hidden || !navigator.onLine) return;
+      frame = requestAnimationFrame(() => {
+        // The second frame follows the first paint with the dialog open.
+        frame = requestAnimationFrame(() => {
+          if (disposed || document.hidden || !dialog.current?.matches(':modal') || !dialog.current.getClientRects().length) return;
+          void readyCallback.current().then((sent) => {
+            if (!disposed && !sent) retry = window.setTimeout(queue, 750);
+          });
+        });
+      });
+    };
+    document.addEventListener('visibilitychange', queue);
+    window.addEventListener('online', queue);
+    queue();
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      window.clearTimeout(retry);
+      document.removeEventListener('visibilitychange', queue);
+      window.removeEventListener('online', queue);
+    };
+  }, [needsReady]);
+  useEffect(() => {
+    if (waiting) return;
+    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 100);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [waiting]);
 
   return <dialog ref={dialog} className="auction-dialog" aria-labelledby={titleId} onCancel={(event) => event.preventDefault()}
     style={{ '--deed-accent': space.tileColor ?? set?.color ?? 'var(--accent)' } as React.CSSProperties}>
@@ -53,16 +91,16 @@ export function AuctionDialog({ auction, map, settings, space, players, seatId, 
       <div className="auction-bidding">
         <div className="auction-leading" role="status">
           {leader && <PlayerAvatar color={playerColor(leader.id)} />}
-          <div><span>{leader ? `${leader.name}${leader.id === seatId ? ' · You' : ''}` : 'No bids yet'}</span><strong>{money(auction.bid)}</strong></div>
+          <div><span>{leader ? `${leader.name}${leader.id === seatId ? ' (you)' : ''}` : 'No bids yet'}</span><strong>{money(auction.bid)}</strong></div>
         </div>
         <div className="auction-clock">
-          <span>{seconds ? `${seconds}s left` : 'Closing…'}</span>
-          <progress aria-label="Auction time remaining" max={windowMs} value={Math.min(remaining, windowMs)} />
+          <span>{waiting ? 'Opening on all devices…' : starting ? 'Starting…' : seconds ? `${seconds}s left` : 'Closing…'}</span>
+          <progress aria-label={waiting ? 'Opening auction' : 'Auction time remaining'} max={windowMs} value={waiting ? undefined : Math.min(remaining, windowMs)} />
         </div>
         <div className="auction-raises" role="group" aria-label="Raise the bid">
           {auctionRaises.map((raise) => {
             const bid = auction.bid + raise;
-            return <button type="button" key={raise} className="primary" disabled={!canBid || !remaining || busy || bid > cashLimit} onClick={() => onBid(bid)}>
+            return <button type="button" key={raise} className="primary" disabled={!canBid || waiting || starting || !remaining || busy || bid > cashLimit} onClick={() => onBid(bid)}>
               <strong>{money(bid)}</strong><small>+{money(raise)}</small>
             </button>;
           })}

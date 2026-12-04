@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { parseMap } from '../game/map-schema.ts';
 import { validateMap } from '../game/validate-map.ts';
 import type { BoardMap, GameSettings } from '../game/types';
-import { newGame, resolveAuction, secureRandomInt, type GameState } from '../game/turns.ts';
+import { auctionReady, autoPayDebt, newGame, resolveAuction, secureRandomInt, type GameState } from '../game/turns.ts';
+import { randomizePreset } from '../game/randomized-presets.ts';
 import { newRoomCode, normalizeRoomCode } from '../game/room-code.ts';
 import { advanceBots, applyCommand, parseGameCommand, publicGameState } from './commands.ts';
 import { tokens, type TokenId } from '../game/tokens.ts';
@@ -51,7 +52,16 @@ function requireMember(room: StoredRoom | null, userId: string): { room: StoredR
   return { room, seat };
 }
 function safeRoom(room: StoredRoom, userId: string) {
-  return { id: room.id, yourSeatId: room.seats.find((seat) => seat.userId === userId)?.id, hostSeatId: room.seats.find((seat) => seat.userId === room.hostId)?.id, settings: room.settings, map: room.map, status: room.status, seats: room.seats.map(({ id, name, isBot, token, away }) => ({ id, name, isBot, token, away })), state: room.state ? publicGameState(room.state) : null, version: room.version, serverTime: Date.now(), chat: room.chat ?? [] };
+  return { id: room.id, yourSeatId: room.seats.find((seat) => seat.userId === userId)?.id, hostSeatId: room.seats.find((seat) => seat.userId === room.hostId)?.id, settings: room.settings, map: room.state?.map ?? room.map, status: room.status, seats: room.seats.map(({ id, name, isBot, token, away }) => ({ id, name, isBot, token, away })), state: room.state ? publicGameState(room.state) : null, version: room.version, serverTime: Date.now(), chat: room.chat ?? [] };
+}
+
+function excludeDepartedBidders(state: GameState, seats: Seat[], now: number): GameState {
+  const auction = state.auction;
+  if (!auction?.id || !auction.waiting || now >= auction.waiting.expiresAt) return state;
+  const departed = seats.filter((seat) => seat.away && auction.bidders.includes(seat.id)).map((seat) => seat.id);
+  if (!departed.length) return state;
+  const next = { ...state, auction: { ...auction, bidders: auction.bidders.filter((id) => !departed.includes(id)) } };
+  return auctionReady(next, auction.id, departed, now);
 }
 
 export async function createRoom(store: RoomStore, userId: string, input: { name: unknown; map: unknown; settings: unknown }) {
@@ -93,7 +103,8 @@ export async function joinRoom(store: RoomStore, userId: string, id: string, nam
 export async function getRoom(store: RoomStore, userId: string, id: string) {
   const { room } = requireMember(await store.load(id), userId);
   if (!room.state) return safeRoom(room, userId);
-  const state = resolveAuction(room.state, Date.now());
+  const now = Date.now();
+  const state = autoPayDebt(excludeDepartedBidders(resolveAuction(room.state, now), room.seats, now));
   if (state === room.state) return safeRoom(room, userId);
   const next = { ...room, state, version: room.version + 1 };
   const saved = await store.compareAndSwap(id, room.version, next, crypto.randomUUID());
@@ -180,23 +191,42 @@ export async function startRoom(store: RoomStore, userId: string, id: string, re
   const { room } = requireMember(await store.load(id), userId);
   if (room.hostId !== userId || room.status !== 'lobby') throw new Error('Only the host can start a waiting room.');
   const players = room.seats.map(({ id, name, isBot }) => ({ id, name, isBot }));
-  const state = newGame(room.map, room.settings, players);
+  const state = newGame(randomizePreset(room.map), room.settings, players);
   const next = { ...room, status: 'playing' as const, state, version: room.version + 1 };
   const result = await store.compareAndSwap(id, room.version, next, requestId);
   if (result !== 'saved') throw new Error(result === 'duplicate' ? 'This request was already applied; refresh the room.' : 'The room changed; refresh and try again.');
   return safeRoom(next, userId);
 }
 
+export async function rematchRoom(store: RoomStore, userId: string, id: string, requestId: string) {
+  requestIdSchema.parse(requestId);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { room } = requireMember(await store.load(id), userId);
+    if (room.hostId !== userId) throw new Error('Only the host can set up the next match.');
+    if (room.status === 'lobby') return safeRoom(room, userId);
+    if (room.state?.phase !== 'finished') throw new Error('Finish this match before starting another.');
+    const next = { ...room, status: 'lobby' as const, state: null, seats: room.seats.filter((seat) => !seat.away), version: room.version + 1 };
+    const result = await store.compareAndSwap(id, room.version, next, requestId);
+    if (result === 'saved') return safeRoom(next, userId);
+  }
+  throw new Error('The room changed; refresh and try again.');
+}
+
 export async function actInRoom(store: RoomStore, userId: string, id: string, expectedVersion: number, requestId: string, command: unknown) {
   requestIdSchema.parse(requestId);
   const action = parseGameCommand(command);
-  const auctionId = action.type === 'auction' ? action.auctionId : undefined;
+  const auctionId = action.type === 'auction' || action.type === 'auction-ready' ? action.auctionId : undefined;
   for (let attempt = 0; attempt < 4; attempt++) {
     const { room, seat } = requireMember(await store.load(id), userId);
     if (room.status !== 'playing' || !room.state) throw new Error('The game has not started.');
-    if (auctionId && room.state.auction?.id !== auctionId) throw new Error('This auction has ended.');
+    if (auctionId && room.state.auction?.id !== auctionId) {
+      if (action.type === 'auction-ready') return safeRoom(room, userId);
+      throw new Error('This auction has ended.');
+    }
     if (room.version !== expectedVersion && !auctionId) break;
-    const state = applyCommand(room.state, seat.id, action);
+    const now = Date.now();
+    const state = excludeDepartedBidders(applyCommand(room.state, seat.id, action, secureRandomInt, now), room.seats, now);
+    if (state === room.state) return safeRoom(room, userId);
     const next = { ...room, state, version: room.version + 1 };
     const result = await store.compareAndSwap(id, room.version, next, requestId);
     if (result === 'saved') return safeRoom(next, userId);
@@ -210,7 +240,8 @@ export async function continueBots(store: RoomStore, userId: string, id: string,
   requestIdSchema.parse(requestId);
   const { room } = requireMember(await store.load(id), userId);
   if (room.status !== 'playing' || !room.state || room.version !== expectedVersion) throw new Error('The room changed; refresh and try again.');
-  const state = advanceBots(room.state);
+  const now = Date.now();
+  const state = excludeDepartedBidders(advanceBots(room.state, secureRandomInt, 1, now), room.seats, now);
   if (state === room.state) return safeRoom(room, userId);
   const next = { ...room, state, version: room.version + 1 };
   const result = await store.compareAndSwap(id, room.version, next, requestId);

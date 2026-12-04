@@ -130,6 +130,19 @@ begin
      (current_room->>'status' <> 'lobby' or p_room->>'status' <> 'lobby' or p_room->'seats' is distinct from current_room->'seats' or p_room->'state' is distinct from current_room->'state') then
     raise exception 'Invalid room update';
   end if;
+  if current_room->>'status' = 'playing' and p_room->>'status' = 'lobby' then
+    if current_room->'state'->>'phase' is distinct from 'finished' or p_room->'state' is distinct from 'null'::jsonb then
+      raise exception 'Invalid rematch';
+    end if;
+    delete from public.riskit_members m
+      where m.room_id = p_room_id
+        and m.user_id in (
+          select (seat->>'userId')::uuid from jsonb_array_elements(current_room->'seats') seat where seat->>'away' = 'true'
+        )
+        and not exists (
+          select 1 from jsonb_array_elements(p_room->'seats') seat where seat->>'userId' = m.user_id::text
+        );
+  end if;
   insert into public.riskit_requests (room_id, request_id) values (p_room_id, p_request_id);
   update public.riskit_rooms set room = p_room, version = current_version + 1, updated_at = now() where id = p_room_id;
   update public.riskit_updates set version = current_version + 1, updated_at = now() where room_id = p_room_id;

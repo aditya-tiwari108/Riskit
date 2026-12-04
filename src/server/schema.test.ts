@@ -72,6 +72,32 @@ it('enforces room privacy and atomic join/version checks in PostgreSQL', async (
   } finally { await db.close(); }
 }, 30000);
 
+it('reopens a finished room and lets previously departed players join again', async () => {
+  const db = new PGlite();
+  try {
+    await initializeRooms(db);
+    await db.exec(readFileSync('supabase/migrations/20261204184500_rematch_membership.sql', 'utf8'));
+    await db.exec('set role service_role');
+    const initial = roomFixture(roomId);
+    await db.query('select public.riskit_create_room($1::jsonb)', [JSON.stringify(initial)]);
+    const join = () => db.query<{ room: typeof initial }>('select public.riskit_join_room($1::uuid,$2::uuid,$3,$4) as room', [roomId, guest, 'Guest', 'secret-hash']);
+    const seated = (await join()).rows[0].room;
+    const save = (version: number, room: object) => db.query<{ result: string }>(
+      'select public.riskit_save_room($1::uuid,$2,$3::jsonb,gen_random_uuid()) as result', [roomId, version, JSON.stringify(room)],
+    );
+    const active = { ...seated, status: 'playing', state: { phase: 'roll' }, version: 2 };
+    expect((await save(1, active)).rows[0].result).toBe('saved');
+    await expect(save(2, { ...seated, version: 3 })).rejects.toThrow('Invalid rematch');
+    expect((await save(2, { ...active, state: { phase: 'finished' }, version: 3 })).rows[0].result).toBe('saved');
+    await db.query('select public.riskit_leave_room($1::uuid,$2::uuid)', [roomId, guest]);
+    expect((await save(4, { ...initial, version: 5 })).rows[0].result).toBe('saved');
+    const returned = (await join()).rows[0].room;
+    expect(returned.seats).toHaveLength(2);
+    expect(returned.seats[1].id).not.toBe(seated.seats[1].id);
+    expect(returned.seats[0].id).toBe(initial.seats[0].id);
+  } finally { await db.close(); }
+}, 30000);
+
 it('recycles one oldest unused room per creation and protects active games', async () => {
   const db = new PGlite();
   const id = (n: number) => `20000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

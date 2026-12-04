@@ -1,7 +1,7 @@
 import { randomId } from './client/random-id';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, Copy, Dices, Ellipsis, Gavel, History, House, Hotel, MessageCircle, Play, Plus, RefreshCw, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, Copy, Dices, Ellipsis, Flag, Gavel, History, House, Hotel, MessageCircle, Play, Plus, RefreshCw, ShoppingBag, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { invitation, RoomConnectionError, roomConnectionMessage, roomRequest, supabase, type RoomView } from './client/online';
 import { TileBackdrop, TileFace, tilePrice } from './TileFace';
 import { TileIcon } from './TileIcon';
@@ -24,7 +24,7 @@ import { cardPath, jailPath, newLogEntries, readRoll, rollPath, slideDuration, s
 import { previewEndTurn, previewMortgage, previewPurchase } from './client/optimistic';
 import { playSound, setSoundEnabled, unlockSound } from './client/sound';
 import { mentionsPlayer, netCash, newlyCompletedPropertySets, outcomeCue } from './client/game-cues';
-import { tradeAcceptanceAllowed, type TradeOffer } from './game/turns';
+import { canDeclareBankruptcy, tradeAcceptanceAllowed, type TradeOffer } from './game/turns';
 import { normalizeRoomCode } from './game/room-code';
 import { auctionBotOffer } from './game/auction';
 import { AuctionDialog } from './AuctionDialog';
@@ -53,7 +53,7 @@ type PurchasePause = { space: string; actor: string; ready: Promise<void>; finis
 type Drawer = 'chat' | 'trades' | 'activity' | 'room';
 const phoneLayout = '(width < 600px), (height <= 500px) and (width <= 1100px)';
 const tabletLayout = '(width < 1280px), (pointer: coarse) and (width <= 1366px)';
-const sidebarTabs = [['players', 'Players'], ['properties', 'Properties'], ['trades', 'Trades']] as const;
+const sidebarTabs = [['players', 'Players'], ['properties', 'Properties'], ['trades', 'Trades'], ['chat', 'Chat']] as const;
 const drawerTitles = { chat: 'Chat', trades: 'Trades', activity: 'Activity', room: 'Room options' };
 type SidebarTab = (typeof sidebarTabs)[number][0];
 
@@ -100,7 +100,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const localRollStarted = useRef<number | null>(null);
   const localTurnEnded = useRef(0);
   const [displayRoll, setDisplayRoll] = useState(() => initialRoom.state?.log.map(readRoll).filter((roll) => roll !== null).at(-1));
-  const [cardReveal, setCardReveal] = useState<{ id: string; deck: string; deckId: string; text: string; player: string } | null>(null);
+  const [cardReveal, setCardReveal] = useState<{ id: string; deck: string; deckId: string; text: string } | null>(null);
   const [cashChanges, setCashChanges] = useState<Record<string, CashChange>>({});
   const [visibleCash, setVisibleCash] = useState<Record<string, number>>({});
   const [visibleLog, setVisibleLog] = useState(initialRoom.state?.log ?? []);
@@ -455,7 +455,8 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const myAuction = game?.auction?.turn === room.yourSeatId;
   const pending = room.map.spaces.find((item) => item.id === game?.pendingSpace);
   const auction = game?.auction?.id ? game.auction : undefined;
-  const auctionWakeAt = auction && game ? (auctionBotOffer(game) ? Math.min(auction.botBidAt, auction.closesAt) : auction.closesAt) : undefined;
+  const auctionWakeAt = auction && game ? auction.waiting?.expiresAt
+    ?? (auctionBotOffer(game) ? Math.min(auction.botBidAt, auction.closesAt) : auction.closesAt) : undefined;
   const clockOffset = useMemo(() => room.serverTime ? room.serverTime - Date.now() : 0, [room.serverTime]);
   const buyPrice = pending && 'price' in pending ? pending.price : 0;
   const host = room.hostSeatId === room.yourSeatId;
@@ -464,6 +465,9 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const botPending = game?.phase !== 'finished' && game?.players.some((player) => player.id === activeBot && player.isBot);
   const diceRolling = rolling || rollingReplay;
   const presentingTurn = diceRolling || moving;
+  const finished = game?.phase === 'finished';
+  const winner = finished ? game.players.find((player) => player.id === game.winner) : undefined;
+  const won = Boolean(winner && winner.id === room.yourSeatId);
   const displayDice = displayRoll?.dice ?? game?.dice ?? [1, 1];
   const hasExtraRoll = Boolean(game?.doubles && game.phase !== 'finished' && !current?.inJail);
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); setInspection(null); }, [room.status]);
@@ -531,9 +535,37 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   }, []);
   useLayoutEffect(() => {
     const game = room.state;
-    if (!game) return;
     const old = previousGame.current;
     previousGame.current = game;
+    if (!game) {
+      if (old) {
+        for (const timer of [motionTimer, revealTimer, rollTimer, replayTimer]) {
+          if (timer.current !== null) window.clearTimeout(timer.current);
+          timer.current = null;
+        }
+        cashTimers.current.forEach((timer) => window.clearTimeout(timer));
+        cashTimers.current = [];
+        visualPositionsRef.current = {};
+        teleporting.current = {};
+        motionQueue.current = [];
+        localRollStarted.current = null;
+        localTurnEnded.current = 0;
+        setVisualPositions({});
+        setVisibleCash({});
+        setVisibleLog([]);
+        setCashChanges({});
+        setDisplayRoll(undefined);
+        setRolling(false);
+        setRollingReplay(false);
+        setMoving(false);
+        setActiveMotion(null);
+        setCardReveal(null);
+        setShowTrade(false);
+        setReviewOfferId(undefined);
+        setSidebarTab('players');
+      }
+      return;
+    }
     if (!old) playSound('start');
     const newLog = old ? newLogEntries(old.log, game.log) : game.log;
     const rolls = newLog.map(readRoll).filter((roll) => roll !== null);
@@ -568,10 +600,9 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     const draw = game.cardDraws?.filter((event) => !knownDraws.has(event.id)).at(-1);
     const deck = room.map.decks.find((item) => item.id === draw?.deckId);
     const card = deck?.cards.find((item) => item.id === draw?.cardId);
-    const drawer = game.players.find((player) => player.id === draw?.playerId);
-    if (draw && deck && card && drawer) {
+    if (draw && deck && card) {
       playSound('card');
-      setCardReveal({ id: draw.id, deck: deck.name, deckId: deck.id, text: card.text, player: drawer.name });
+      setCardReveal({ id: draw.id, deck: deck.name, deckId: deck.id, text: card.text });
       if (revealTimer.current !== null) window.clearTimeout(revealTimer.current);
       revealTimer.current = window.setTimeout(() => setCardReveal(null), 4500);
     }
@@ -590,7 +621,8 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       const effect = draw?.playerId === player.id ? card?.effect : undefined;
       const jailed = player.inJail && newLog.includes(`${player.name} went to jail.`);
       const landsOnCorner = jailed && jailCorner >= 0 && newLog.includes(`${player.name} landed on ${room.map.spaces[jailCorner].name}.`);
-      if (from === player.position && !landsOnCorner) continue;
+      const landed = newLog.includes(`${player.name} landed on ${room.map.spaces[player.position].name}.`);
+      if (from === player.position && !landsOnCorner && (!landed || !roll || old?.players[old.current]?.id !== player.id)) continue;
       const landing = landsOnCorner ? jailCorner : player.position;
       let path = !jailed || landsOnCorner
         ? roll ? rollPath(from, landing, roll.dice, boardSize) : effect ? cardPath(from, landing, boardSize, effect) : []
@@ -726,10 +758,12 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     if (incomingTrade) void act({ type: 'review-trade', tradeId: incomingTrade.id, active: false });
   };
   const chatActivity = room.chat.at(-1)?.id;
+  const phoneChat = phone && Boolean(game);
+  const chatOpen = !compact || drawer === 'chat' || (phoneChat && sidebarTab === 'chat');
   useEffect(() => {
-    if (!compact || drawer === 'chat') setSeenChat(chatActivity);
-    if (!compact || (phone && drawer === 'trades') || (!phone && drawer === 'activity')) setDrawer(null);
-  }, [compact, phone, drawer, chatActivity]);
+    if (chatOpen) setSeenChat(chatActivity);
+    if (!compact || (phone && drawer === 'trades') || (!phone && drawer === 'activity') || (phoneChat && drawer === 'chat')) setDrawer(null);
+  }, [chatOpen, compact, phone, phoneChat, drawer, chatActivity]);
   const unreadChat = room.chat.slice(room.chat.findIndex((message) => message.id === seenChat) + 1)
     .some((message) => message.seatId !== room.yourSeatId);
   const showDrawer = (panel: Drawer) => {
@@ -737,9 +771,9 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     setDrawer(panel);
   };
   const quickActions = compact && <div className="room-quick-actions" role="group" aria-label="Room controls">
-    <button type="button" className="room-quick-button" aria-label={unreadChat ? 'Open chat, unread messages' : 'Open chat'} aria-haspopup="dialog" aria-controls="room-drawer" onClick={() => showDrawer('chat')}>
-      <MessageCircle size={20} aria-hidden="true" />{unreadChat && <span className="room-quick-dot" />}
-    </button>
+    {!phoneChat && <button type="button" className="room-quick-button room-quick-chat" aria-label={unreadChat ? 'Open chat, unread messages' : 'Open chat'} aria-haspopup="dialog" aria-controls="room-drawer" onClick={() => showDrawer('chat')}>
+      <MessageCircle size={18} aria-hidden="true" />Chat{unreadChat && <span className="room-quick-dot" />}
+    </button>}
     {game && (phone ? <button type="button" className="room-quick-button" aria-label="Open activity" aria-haspopup="dialog" aria-controls="room-drawer" onClick={() => showDrawer('activity')}>
       <History size={20} aria-hidden="true" />
     </button> : <button type="button" className="room-quick-button" aria-label={incomingTrade ? 'Open trades, incoming offer' : 'Open trades'} aria-haspopup="dialog" aria-controls="room-drawer" onClick={() => showDrawer('trades')}>
@@ -761,18 +795,23 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     ? <button className="primary" disabled={busy || room.seats.length < 2} onClick={() => void send({ type: 'start' })}><Play size={16} aria-hidden="true" />Start game</button>
     : <p>Waiting for the host</p>;
   const roomChat = <RoomChat room={room} send={sendMessage} controls={roomControls} canChat={!choosingToken} />;
+  const rematchAction = host
+    ? <button className="primary" disabled={busy} onClick={() => void send({ type: 'rematch' })}><RefreshCw size={16} aria-hidden="true" />Set up next match</button>
+    : <p className="turn-hint">Waiting for the host to set up the next match.</p>;
+  const canConcede = Boolean(game && room.yourSeatId && canDeclareBankruptcy(game, room.yourSeatId));
+  const concede = () => {
+    if (window.confirm('Declare bankruptcy and leave this match? You can still play the next match in this room.')) void act({ type: 'concede' });
+  };
   const turnActions = game && <section className="panel action-panel turn-actions" data-action-pending={busy || undefined} aria-label="Current turn">
-    {presentingTurn ? (
+    {finished ? rematchAction : presentingTurn ? (
       <p className="turn-status" role="status">{diceRolling
         ? myTurn ? 'Rolling…' : `${current?.name} is rolling…`
         : activeMotion
           ? myTurn ? 'Moving…' : `${current?.name} is moving…`
           : ''}</p>
-    ) : game.phase === 'finished' ? (
-      <p className="turn-status" role="status">{game.players.find((player) => player.id === game.winner)?.name ?? 'A player'} wins!</p>
     ) : game.phase === 'auction' ? (
       <>
-        <p>{auction ? `${pending?.name} is up for auction` : `Auction · ${pending?.name} · ${dollars(game.auction?.bid ?? 0)}`}</p>
+        <p>{auction ? `${pending?.name} is up for auction` : `${pending?.name} auction, current bid ${dollars(game.auction?.bid ?? 0)}`}</p>
         {!auction && myAuction && <div className="inline-actions">
           <label className="sr-only" htmlFor="bid">Your bid</label>
           <input id="bid" type="number" min={(game.auction?.bid ?? 0) + 1} value={bid} onChange={(event) => setBid(Number(event.target.value))} />
@@ -781,13 +820,9 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
         </div>}
       </>
     ) : game.phase === 'debt' && debtor ? (
-      <>
-        <p>You owe {dollars(game.debt!.amount)}. Sell buildings or mortgage properties, then settle.</p>
-        <div className="inline-actions">
-          <button className="primary" disabled={busy || (me?.cash ?? 0) < game.debt!.amount} onClick={() => void act({ type: 'settle-debt' })}>Pay debt</button>
-          <button className="outline-button" disabled={busy} onClick={() => void act({ type: 'bankrupt' })}>Declare bankruptcy</button>
-        </div>
-      </>
+      <p>You owe {dollars(game.debt!.amount)}. Raise cash by selling buildings, mortgaging, or trading. Payments are automatic.</p>
+    ) : game.phase === 'debt' ? (
+      <p className="turn-status" role="status">{game.players.find((player) => player.id === game.debt?.playerId)?.name} is raising cash.</p>
     ) : !myTurn ? (
       <p className="turn-status" role="status"><span className="turn-marker" style={{ background: playerColor(current?.id) }} />{current?.name}{hasExtraRoll && game.phase === 'roll' ? ' has an extra roll' : ' is playing…'}</p>
     ) : game.phase === 'roll' ? (
@@ -851,7 +886,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
           <div className="lobby-list">{room.seats.map((seat) => (
             <div className="lobby-seat" key={seat.id}>
               <PlayerAvatar className="player-token" color={playerColor(seat.id)} />
-              <div><strong>{seat.name}</strong><small>{seat.id === room.hostSeatId ? 'Host' : seat.isBot ? 'Bot' : 'Player'}{seat.id === room.yourSeatId ? ' · You' : ''}</small></div>
+              <div><strong>{seat.name}{seat.id === room.yourSeatId ? ' (you)' : ''}</strong><small>{seat.id === room.hostSeatId ? 'Host' : seat.isBot ? 'Bot' : 'Player'}</small></div>
               {host && seat.isBot && <button className="text-button remove-bot" disabled={busy} onClick={() => void send({ type: 'remove-bot', seatId: seat.id })}>Remove</button>}
             </div>
           ))}</div>
@@ -884,7 +919,13 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       const offset = occupants.findIndex((p) => p.id === player.id) - (occupants.length - 1) / 2;
       return <MovingToken key={player.id} index={index} side={side} offset={offset} color={playerColor(player.id)} name={player.name} animate={!teleporting.current[player.id]} motion={activeMotion?.id === player.id ? activeMotion : null} />;
     })}
-      <div className="game-center">
+      <div className="game-center" data-match-complete={finished || undefined}>
+        {finished ? <div className="match-result">
+          {won && <div className="victory-confetti" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} style={{ '--piece': index } as React.CSSProperties} />)}</div>}
+          <div className="match-trophy" aria-hidden="true"><PlayerAvatar color={playerColor(winner?.id)} /><Trophy size={22} /></div>
+          <h2 role="status">{won ? 'You win!' : `${winner?.name ?? 'A player'} wins!`}</h2>
+          {!phone && rematchAction}
+        </div> : <>
         <div className="roll-display">
           <div ref={diceSlot} className="dice-slot" />
           <span className="sr-only" role="status" aria-atomic="true">
@@ -895,17 +936,20 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
         <div className="center-log" aria-label="Recent moves">
           {visibleLog.filter((entry) => !readRoll(entry)).slice(-4).reverse().map((entry, index) => <div key={`${index}-${entry}`}>{entry}</div>)}
         </div>
+        </>}
       </div>
     </div>{cardReveal && <div key={cardReveal.id} className={`card-reveal ${deckStyle(cardReveal.deckId)}`}>
       <CardEmblem deckId={cardReveal.deckId} />
-      <div className="card-copy" role="status"><span>{cardReveal.deck} · {cardReveal.player}</span><strong>{cardReveal.text}</strong></div>
+      <div className="card-copy" role="status"><span>{cardReveal.deck}</span><strong>{cardReveal.text}</strong></div>
       <button type="button" aria-label="Dismiss card" onClick={() => setCardReveal(null)}><X size={15} /></button>
-    </div>}</div><aside className="game-sidebar">
+    </div>}</div><aside className="game-sidebar" data-chat-active={phoneChat && sidebarTab === 'chat' || undefined}>
       {quickActions}
       {phone && <>
         {turnActions}
         <div className="phone-sidebar-tabs" role="group" aria-label="Game panels">
-          {sidebarTabs.map(([tab, label]) => <button type="button" key={tab} aria-pressed={sidebarTab === tab} aria-controls={`room-${tab}`} onClick={() => { setInspection(null); setSidebarTab(tab); }}>{label}</button>)}
+          {sidebarTabs.map(([tab, label]) => <button type="button" key={tab} aria-pressed={sidebarTab === tab} aria-controls={`room-${tab}`}
+            data-unread={tab === 'chat' && unreadChat || undefined} aria-label={tab === 'chat' && unreadChat ? 'Chat, unread messages' : undefined}
+            onClick={() => { setInspection(null); setSidebarTab(tab); }}>{label}</button>)}
         </div>
       </>}
       {compact && incomingTrade && (!phone || sidebarTab !== 'trades') && <div className="incoming-trade">
@@ -926,18 +970,21 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
           const impact = cashChanges[player.id];
           return <div className={player.id === current?.id ? "player-row current" : "player-row"} key={player.id}>
             <PlayerAvatar className="player-token" color={playerColor(player.id)} />
-            <div><strong>{player.name}{player.id === room.yourSeatId ? " · You" : ""}</strong><small>{status}</small></div>
+            <div><strong>{player.name}{player.id === room.yourSeatId ? ' (you)' : ''}</strong><small>{status}</small></div>
             <b className={balance < 0 ? "cash-negative" : undefined}>{dollars(balance)}</b>
             {impact && <span key={impact.version} className={impact.amount < 0 ? "cash-impact loss" : "cash-impact gain"} aria-hidden="true">
               <span>{impact.amount > 0 ? "+" : ""}{dollars(impact.amount)}</span>
             </span>}
           </div>;
         })}</div>
+        {!me?.bankrupt && !finished && <button type="button" className="text-button concede-button" disabled={busy || !canConcede} onClick={concede}><Flag size={14} aria-hidden="true" />Declare bankruptcy</button>}
       </section>
       {(!compact || phone) && tradePanel}
-      <section className="panel owned-panel" data-sidebar-panel="properties" id="room-properties"><h2>My properties ({room.map.spaces.filter((item) => game.holdings[item.id]?.owner === room.yourSeatId).length})</h2><div className="owned-list">{room.map.spaces.map((item, index) => game.holdings[item.id]?.owner === room.yourSeatId ? <button key={item.id} onClick={(event) => inspect(index, event.currentTarget, 'list')} aria-haspopup="dialog" aria-expanded={inspection?.source === 'list' && inspection.index === index}>{item.type === 'station' || item.type === 'utility' ? <span className="owned-icon"><TileIcon space={item} /></span> : <FlagBadge code={item.flag} />}<span>{item.name}</span>{game.holdings[item.id]?.mortgaged && <small>Mortgaged</small>}</button> : null)}</div></section>{!phone && activityPanel}</div></aside></div>}
+      <section className="panel owned-panel" data-sidebar-panel="properties" id="room-properties"><h2>My properties ({room.map.spaces.filter((item) => game.holdings[item.id]?.owner === room.yourSeatId).length})</h2><div className="owned-list">{room.map.spaces.map((item, index) => game.holdings[item.id]?.owner === room.yourSeatId ? <button key={item.id} onClick={(event) => inspect(index, event.currentTarget, 'list')} aria-haspopup="dialog" aria-expanded={inspection?.source === 'list' && inspection.index === index}>{item.type === 'station' || item.type === 'utility' ? <span className="owned-icon"><TileIcon space={item} /></span> : <FlagBadge code={item.flag} />}<span>{item.name}</span>{game.holdings[item.id]?.mortgaged && <small>Mortgaged</small>}</button> : null)}</div></section>
+      {phone && <div id="room-chat" className="phone-chat-panel" data-sidebar-panel="chat"><RoomChat room={room} send={sendMessage} compact active={sidebarTab === 'chat'} /></div>}
+      {!phone && activityPanel}</div></aside></div>}
     {compact && <RoomDrawer open={Boolean(drawer) && !auction && !showTrade && !showReview} title={drawerTitle} onClose={() => setDrawer(null)}>
-      <div className="room-drawer-chat" hidden={drawer !== 'chat'}><RoomChat room={room} send={sendMessage} compact active={drawer === 'chat'} canChat={!choosingToken} /></div>
+      {!phoneChat && <div className="room-drawer-chat" hidden={drawer !== 'chat'}><RoomChat room={room} send={sendMessage} compact active={drawer === 'chat'} canChat={!choosingToken} /></div>}
       <div className="room-drawer-trades" hidden={drawer !== 'trades'}>{!phone && tradePanel}</div>
       {phone && drawer === 'activity' && <div className="room-drawer-activity">{activityPanel}</div>}
       <div className="room-drawer-options" hidden={drawer !== 'room'}>{sharePanel}{roomControls}</div>
@@ -951,7 +998,8 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     {showTrade && game && me && <TradeDialog room={room} me={me} target={tradeTarget} setTarget={(id) => { setTradeTarget(id); setReceiveCash(0); setReceiveProperties([]); setReceiveCards([]); }} giveCash={giveCash} setGiveCash={setGiveCash} receiveCash={receiveCash} setReceiveCash={setReceiveCash} giveProperties={giveProperties} setGiveProperties={setGiveProperties} receiveProperties={receiveProperties} setReceiveProperties={setReceiveProperties} giveCards={giveCards} setGiveCards={setGiveCards} receiveCards={receiveCards} setReceiveCards={setReceiveCards} busy={busy} canSend={canSendTrade} error={error} onClose={() => setShowTrade(false)} onSend={async () => { if (await act({ type: 'propose-trade', offer: { to: tradeTarget, giveCash, receiveCash, giveProperties, receiveProperties, giveCards, receiveCards } })) { setShowTrade(false); setGiveCash(0); setReceiveCash(0); setGiveProperties([]); setReceiveProperties([]); setGiveCards([]); setReceiveCards([]); } }} />}
     {auction && game && pending && 'price' in pending && <AuctionDialog key={auction.id} auction={auction} map={room.map} settings={room.settings}
       space={pending} players={game.players} seatId={room.yourSeatId} cash={me?.cash ?? 0} clockOffset={clockOffset} busy={busy} error={error}
-      playerColor={playerColor} onBid={(bid) => void act({ type: 'auction', auctionId: auction.id, bid })} />}
+      playerColor={playerColor} onReady={() => act({ type: 'auction-ready', auctionId: auction.id })}
+      onBid={(bid) => void act({ type: 'auction', auctionId: auction.id, bid })} />}
   </main>;
 }
 
@@ -979,7 +1027,7 @@ function MovingToken({ index, side, offset, color, name, animate, motion }: { in
       const frames = slideKeyframes([start, ...middle, end]);
       if (frames.length) node.animate(frames, { duration: motion?.duration ?? 250, easing: 'linear' });
     }
-  }, [index, offset, animate]);
+  }, [index, offset, animate, motion]);
   const edge = tileEdge(index, side);
   return <span ref={element} className="board-token" style={{ ...tilePosition(index, side), marginLeft: `${offset * 14}px` }} title={name} aria-label={name}><PlayerAvatar className="mini-token" color={color} gaze={edge === 'edge-left' ? 'right' : edge === 'edge-right' ? 'left' : 'center'} /></span>;
 }
@@ -1029,7 +1077,7 @@ function TradeDialog(props: TradeDialogProps) {
   return <dialog ref={dialog} className={`trade-dialog ${target ? '' : 'is-picking'}`} aria-labelledby="trade-title" onClose={props.onClose}>
     <header><h2 id="trade-title">Create a trade</h2><button className="trade-close" aria-label="Close trade" onClick={() => dialog.current?.close()}><X size={19} /></button></header>
     {!target ? <div className="trade-picker"><p>Select a player to trade with:</p>{props.room.state?.players.filter((player) => player.id !== props.me.id && !player.bankrupt).map((player) => <button key={player.id} className="trade-player" onClick={() => props.setTarget(player.id)}><PlayerAvatar className="player-token" color={colors.get(player.id) ?? tokens[0].color} />{player.name}</button>)}</div> : <div className="trade-form trade-dialog-form">
-      <div className="trade-columns"><section><h3>{props.me.name} <small>· You</small></h3>{cash('You offer', props.giveCash, props.me.cash, props.setGiveCash)}<PropertyChecks title="Your properties" ids={props.giveProperties} setIds={props.setGiveProperties} owner={props.me.id} room={props.room} /><CardChecks title="Your jail cards" cards={props.giveCards} setCards={props.setGiveCards} owner={props.me.id} room={props.room} /></section><section><h3>{target.name}</h3>{cash('You request', props.receiveCash, target.cash, props.setReceiveCash)}<PropertyChecks title={`${target.name}'s properties`} ids={props.receiveProperties} setIds={props.setReceiveProperties} owner={target.id} room={props.room} /><CardChecks title={`${target.name}'s jail cards`} cards={props.receiveCards} setCards={props.setReceiveCards} owner={target.id} room={props.room} /></section></div>
+      <div className="trade-columns"><section><h3>{props.me.name} <small>(you)</small></h3>{cash('You offer', props.giveCash, props.me.cash, props.setGiveCash)}<PropertyChecks title="Your properties" ids={props.giveProperties} setIds={props.setGiveProperties} owner={props.me.id} room={props.room} /><CardChecks title="Your jail cards" cards={props.giveCards} setCards={props.setGiveCards} owner={props.me.id} room={props.room} /></section><section><h3>{target.name}</h3>{cash('You request', props.receiveCash, target.cash, props.setReceiveCash)}<PropertyChecks title={`${target.name}'s properties`} ids={props.receiveProperties} setIds={props.setReceiveProperties} owner={target.id} room={props.room} /><CardChecks title={`${target.name}'s jail cards`} cards={props.receiveCards} setCards={props.setReceiveCards} owner={target.id} room={props.room} /></section></div>
       <TradeSummary map={props.room.map} offer={props} />
       {!props.canSend && <p className="trade-wait">{props.room.state?.trade ? 'An offer is already pending.' : 'You can send this offer after the current action.'}</p>}
       {props.error && <p className="trade-error" role="alert">{props.error}</p>}
@@ -1066,7 +1114,7 @@ function TradeSummary({ map, offer, incoming = false }: { map: BoardMap; offer: 
 function PropertyChecks({ title, ids, setIds, owner, room }: { title: string; ids: string[]; setIds: (ids: string[]) => void; owner: string; room: RoomView }) {
   const spaces = room.map.spaces.filter((space) => room.state?.holdings[space.id]?.owner === owner);
   if (!spaces.length) return null;
-  return <fieldset className="trade-items"><legend>{title}</legend>{spaces.map((space) => <button type="button" key={space.id} className="trade-item" aria-pressed={ids.includes(space.id)} onClick={() => setIds(ids.includes(space.id) ? ids.filter((id) => id !== space.id) : [...ids, space.id])}><FlagBadge code={space.flag} /><span>{space.name}{room.state?.holdings[space.id]?.mortgaged && <small> · Mortgaged</small>}</span>{'price' in space && <b>{dollars(space.price)}</b>}</button>)}</fieldset>;
+  return <fieldset className="trade-items"><legend>{title}</legend>{spaces.map((space) => <button type="button" key={space.id} className="trade-item" aria-pressed={ids.includes(space.id)} onClick={() => setIds(ids.includes(space.id) ? ids.filter((id) => id !== space.id) : [...ids, space.id])}><FlagBadge code={space.flag} /><span>{space.name}{room.state?.holdings[space.id]?.mortgaged && <small> (mortgaged)</small>}</span>{'price' in space && <b>{dollars(space.price)}</b>}</button>)}</fieldset>;
 }
 
 function CardChecks({ title, cards, setCards, owner, room }: { title: string; cards: Array<{ deckId: string; cardId: string }>; setCards: (cards: Array<{ deckId: string; cardId: string }>) => void; owner: string; room: RoomView }) {
@@ -1074,6 +1122,6 @@ function CardChecks({ title, cards, setCards, owner, room }: { title: string; ca
   if (!held.length) return null;
   return <fieldset><legend>{title}</legend>{held.map((card) => {
     const checked = cards.some((item) => item.deckId === card.deckId && item.cardId === card.cardId);
-    return <label className="checkbox-label" key={`${card.deckId}:${card.cardId}`}><input type="checkbox" checked={checked} onChange={(event) => setCards(event.target.checked ? [...cards, card] : cards.filter((item) => item.deckId !== card.deckId || item.cardId !== card.cardId))} /> Jail card · {room.map.decks.find((deck) => deck.id === card.deckId)?.name}</label>;
+    return <label className="checkbox-label" key={`${card.deckId}:${card.cardId}`}><input type="checkbox" checked={checked} onChange={(event) => setCards(event.target.checked ? [...cards, card] : cards.filter((item) => item.deckId !== card.deckId || item.cardId !== card.cardId))} /> Jail card from {room.map.decks.find((deck) => deck.id === card.deckId)?.name}</label>;
   })}</fieldset>;
 }

@@ -103,7 +103,7 @@ export function MapEditor({ map, errors, author, backLabel, onBack, onChange }: 
         {section === 'Spaces' && <section className="panel editor-panel studio-fields" aria-label="Space settings">
           <div className="studio-space-heading">
             <label>Space<select value={selected} onChange={(event) => selectSpace(Number(event.target.value))}>
-              {map.spaces.map((item, index) => <option key={item.id} value={index}>{index + 1} · {item.name}</option>)}
+              {map.spaces.map((item, index) => <option key={item.id} value={index}>{index + 1}. {item.name}</option>)}
             </select></label>
             {selected % side !== 0 && <div className="studio-reorder">
               <button className="outline-button" aria-label="Move space earlier" title="Move earlier" disabled={selected === 1} onClick={() => moveSpace(-1)}><ArrowUp size={16} /></button>

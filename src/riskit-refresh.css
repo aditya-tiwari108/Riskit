@@ -154,18 +154,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .game-board,.lobby-board .board{max-width:none;width:100%}
 .board-column,.lobby-board{min-width:0}
 .game-sidebar{min-width:0}
-.room-left{display:flex;flex-direction:column;gap:14px;min-width:0;min-height:calc(100vh - 20px)}
+.room-left{display:flex;flex-direction:column;gap:14px;min-width:0;height:max(320px,calc(100dvh - 20px))}
 .room-left .lobby-side{padding:14px;margin:0}
 .room-left .lobby-side h2{font:700 15px 'DM Sans',sans-serif;margin:0}
 .room-left .invite-controls{margin-top:10px;flex-wrap:wrap}.room-left .invite-controls input{width:100%;min-width:0}.room-left .invite-controls .outline-button{padding:8px 12px}
 .room-left .invite-controls .room-code{width:auto;min-width:10ch;flex:1;padding-inline:6px;text-align:center;font-family:ui-monospace,monospace;letter-spacing:.05em}
 .room-left .invite-controls .outline-button{gap:6px;padding-inline:8px;white-space:nowrap}
-.chat-panel{display:flex;flex-direction:column;min-width:0;min-height:300px;flex:1;padding:14px}
+.chat-panel{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;padding:14px}
 .chat-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:16px}
 .chat-panel h2{font-size:17px;line-height:1.2;margin:0}
 .room-tools{gap:2px}.room-icon-button{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--muted)}
 .room-icon-button:hover{background:var(--raised);color:var(--ink)}
-.chat-messages{flex:1;min-height:120px;overflow:auto;overscroll-behavior:contain}
+.chat-messages{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 .chat-messages>.muted{font-size:12px}
 .chat-message{display:flex;align-items:flex-start;gap:7px;margin:0 0 10px;overflow-wrap:anywhere;font-size:13px;line-height:1.35}
 .chat-message.mine{flex-direction:row-reverse}
@@ -329,6 +329,31 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .game-center .turn-deed .flag-badge { position: static; margin: 0; flex: none; width: 1.05em; height: 1.05em; }
 .game-center .turn-actions .primary { min-width: 8em; font-variant-numeric: tabular-nums; }
 .game-center .turn-actions .turn-hint { font-size: .78em; color: color-mix(in srgb, var(--board-text) 76%, transparent); margin: 4px 0 0; }
+.game-center[data-match-complete] { grid-template-rows: auto; place-items: center; }
+.match-result { position:relative; display:grid; justify-items:center; gap:clamp(8px,1.6cqw,18px); color:var(--board-text); width:100%; }
+.match-result h2 { font-size:clamp(19px,4.4cqw,54px); line-height:1.08; margin:0; overflow-wrap:anywhere; }
+.match-result p { margin:0; }
+.match-trophy { position:relative; }
+.match-trophy .player-avatar { --avatar-size:clamp(38px,10cqw,96px); }
+.match-trophy > svg { position:absolute; right:-7px; bottom:-3px; color:#f0c87d; filter:drop-shadow(0 2px 3px #0009); }
+.victory-confetti { position:absolute; inset:32% 50% auto; pointer-events:none; }
+.victory-confetti i {
+  --angle:calc(var(--piece) * 30deg);
+  --distance:clamp(48px,11cqw,130px);
+  position:absolute; width:5px; height:9px; border-radius:2px; background:var(--accent);
+  animation:victory-spark 800ms cubic-bezier(.14,.75,.34,1) both;
+  animation-delay:calc(var(--piece) * 12ms);
+}
+.victory-confetti i:nth-child(3n + 1) { background:#ecaa81; }
+.victory-confetti i:nth-child(3n + 2) { background:#91c6ae; }
+@keyframes victory-spark {
+  0% { opacity:0; transform:rotate(var(--angle)) translateY(0); }
+  22% { opacity:1; }
+  100% { opacity:0; transform:rotate(var(--angle)) translateY(var(--distance)) rotate(160deg); }
+}
+@media (prefers-reduced-motion: reduce) { .victory-confetti { display:none; } }
+.concede-button { display:flex; align-items:center; gap:7px; min-height:38px; margin-top:8px; color:var(--muted); }
+.concede-button:hover:not(:disabled) { color:var(--ink); }
 .center-log { margin: 0; align-self: start; width: 100%; max-height: 100%; font-size: clamp(8px, 1.35cqw, 15px); opacity: 1; overflow-wrap: anywhere; }
 .center-log > div { opacity: .55; }
 .center-log > div:first-child { font-size: 1.08em; }
@@ -338,6 +363,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 }
 
 .lobby-panels .lobby-settings { grid-template-columns: minmax(0,1fr); }
+.lobby-setting.lobby-payout {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  column-gap:12px;
+  row-gap:8px;
+}
+.lobby-payout select { grid-column:2; justify-self:start; max-width:100%; margin-inline-start:0; }
 .player-avatar {
   display:inline-grid; position:relative; flex:none; width:var(--avatar-size,35px); height:var(--avatar-size,35px); border-radius:50%;
   background:radial-gradient(ellipse at 34% 22%,#fffc 0%,#fff3 22%,transparent 56%),

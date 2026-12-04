@@ -3,7 +3,7 @@ import { classicMap } from './classic-map';
 import { defaultSettings } from './types';
 import { stepBot } from './bot';
 import { applyCommand } from '../server/commands';
-import { auctionAction, buyProperty, declareBankruptcy, declineProperty, drawCard, endTurn, newGame, proposeTrade, resolveAuction, respondToTrade, reviewTrade, roll, settleDebt, useJailCard } from './turns';
+import { auctionAction, auctionReady, buyProperty, declareBankruptcy, declineProperty, drawCard, endTurn, newGame, proposeTrade, resolveAuction, respondToTrade, reviewTrade, roll, settleDebt, useJailCard } from './turns';
 
 const fresh = () => newGame(classicMap, { ...defaultSettings, randomizeOrder: false }, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]);
 function landOnFixedTax(game: ReturnType<typeof fresh>) {
@@ -40,8 +40,16 @@ describe('turn foundations', () => {
     expect(declineProperty(landed, 'a').phase).toBe('auction');
   });
   it('opens bidding to every seat and settles exactly once at the deadline', () => {
-    const auction = declineProperty(roll(fresh(), 'a', [1, 2]), 'a', 1_000);
-    const opening = auctionAction(auction, 'b', 70, 2_000);
+    const waiting = declineProperty(roll(fresh(), 'a', [1, 2]), 'a', 1_000);
+    const id = waiting.auction!.id!;
+    const firstReady = auctionReady(waiting, id, ['a'], 1_100);
+    expect(firstReady.auction).toMatchObject({ waiting: { players: ['b'] } });
+    expect(() => auctionAction(firstReady, 'a', 70, 2_000)).toThrow('not started');
+    expect(resolveAuction(firstReady, 11_000)).toBe(firstReady);
+    const auction = auctionReady(firstReady, id, ['b'], 2_000);
+    expect(auction.auction).toMatchObject({ startsAt: 2_400, closesAt: 12_400 });
+    expect(() => auctionAction(auction, 'b', 70, 2_399)).toThrow('not started');
+    const opening = auctionAction(auction, 'b', 70, 2_500);
     expect(() => auctionAction(opening, 'a', 71, 2_000)).toThrow();
     expect(() => auctionAction(opening, 'a', 1600, 2_000)).toThrow();
     const bid = auctionAction(opening, 'a', 80, 10_000);
@@ -219,7 +227,7 @@ describe('turn foundations', () => {
     const auction = declineProperty(roll(offer, 'a', [1, 2]), 'a', 1_000);
     expect(() => respondToTrade(auction, 'b', true)).toThrow('Finish the current action');
     expect(auction.trade).not.toBeNull();
-    const result = resolveAuction(auction, 11_000);
+    const result = resolveAuction(auction, 26_000);
     expect(respondToTrade(result, 'b', true).phase).toBe('end');
   });
   it('honors legacy rooms paused on a trade', () => {
@@ -253,7 +261,8 @@ describe('turn foundations', () => {
     const bankrupt = declareBankruptcy(owing, 'a', 1_000);
     expect(bankrupt.players[0].bankrupt).toBe(true);
     expect(bankrupt.auction?.reason).toBe('bankruptcy');
-    const allPass = resolveAuction(bankrupt, 11_000);
+    const active = auctionReady(bankrupt, bankrupt.auction!.id!, ['b', 'c'], 1_000);
+    const allPass = resolveAuction(active, 11_400);
     expect(allPass.holdings.cobbler.owner).toBeNull();
     expect(allPass.current).toBe(1);
     expect(allPass.phase).toBe('roll');

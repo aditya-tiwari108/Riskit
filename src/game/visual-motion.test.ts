@@ -18,6 +18,9 @@ describe('visual movement', () => {
     expect(rollPath(38, 3, [2, 3], 40)).toEqual([39, 0, 1, 2, 3]);
     expect(rollPath(1, 10, [2, 3], 40)).toEqual([]);
   });
+  it('makes a full lap when the dice return a token to the same tile', () => {
+    expect(rollPath(3, 3, [6, 6], 12)).toEqual([4, 5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3]);
+  });
 
   it('detects new events when the server truncates the log', () => {
     expect(newLogEntries(['a', 'b', 'c'], ['b', 'c', 'd'])).toEqual(['d']);

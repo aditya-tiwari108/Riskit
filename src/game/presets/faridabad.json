@@ -1,0 +1,782 @@
+{
+  "version": 1,
+  "name": "Faridabad",
+  "description": "From Surajkund and Badkhal Lake to the markets and metro stops of Ballabhgarh.",
+  "theme": {
+    "board": "#27201d",
+    "accent": "#d2a677",
+    "showPropertySets": true
+  },
+  "startCash": 1500,
+  "salary": 200,
+  "sets": [
+    {
+      "id": "umber",
+      "name": "Surajkund",
+      "color": "#bf8364",
+      "houseCost": 50
+    },
+    {
+      "id": "sky",
+      "name": "Badkhal",
+      "color": "#83a3a7",
+      "houseCost": 50
+    },
+    {
+      "id": "rose",
+      "name": "Old Faridabad",
+      "color": "#c38971",
+      "houseCost": 100
+    },
+    {
+      "id": "orange",
+      "name": "New Industrial Township",
+      "color": "#a28d7a",
+      "houseCost": 100
+    },
+    {
+      "id": "red",
+      "name": "Civic Centre",
+      "color": "#a586aa",
+      "houseCost": 150
+    },
+    {
+      "id": "yellow",
+      "name": "Ballabhgarh",
+      "color": "#c29362",
+      "houseCost": 150
+    },
+    {
+      "id": "green",
+      "name": "Aravalli Foothills",
+      "color": "#82956f",
+      "houseCost": 200
+    },
+    {
+      "id": "blue",
+      "name": "Yamuna Side",
+      "color": "#709399",
+      "houseCost": 200
+    }
+  ],
+  "spaces": [
+    {
+      "id": "start",
+      "type": "start",
+      "name": "Start"
+    },
+    {
+      "id": "cobbler",
+      "type": "property",
+      "name": "Surajkund",
+      "setId": "umber",
+      "price": 60,
+      "rent": [
+        2,
+        10,
+        30,
+        90,
+        160,
+        250
+      ]
+    },
+    {
+      "id": "orchard",
+      "type": "property",
+      "name": "Anangpur Dam",
+      "setId": "umber",
+      "price": 60,
+      "rent": [
+        4,
+        20,
+        60,
+        180,
+        320,
+        450
+      ]
+    },
+    {
+      "id": "community-1",
+      "type": "card",
+      "name": "Treasure",
+      "deckId": "community"
+    },
+    {
+      "id": "income-tax",
+      "type": "tax",
+      "name": "Income tax",
+      "cashRate": [
+        10,
+        15
+      ]
+    },
+    {
+      "id": "west-station",
+      "type": "station",
+      "name": "Faridabad Railway Station",
+      "price": 200,
+      "mode": "rail"
+    },
+    {
+      "id": "harbor",
+      "type": "property",
+      "name": "Badkhal Lake",
+      "setId": "sky",
+      "price": 100,
+      "rent": [
+        6,
+        30,
+        90,
+        270,
+        400,
+        550
+      ]
+    },
+    {
+      "id": "marina",
+      "type": "property",
+      "name": "Golf Course",
+      "setId": "sky",
+      "price": 100,
+      "rent": [
+        6,
+        30,
+        90,
+        270,
+        400,
+        550
+      ]
+    },
+    {
+      "id": "lighthouse",
+      "type": "property",
+      "name": "Badkhal Village",
+      "setId": "sky",
+      "price": 120,
+      "rent": [
+        8,
+        40,
+        100,
+        300,
+        450,
+        600
+      ]
+    },
+    {
+      "id": "chance-1",
+      "type": "card",
+      "name": "Surprise",
+      "deckId": "chance"
+    },
+    {
+      "id": "jail",
+      "type": "jail",
+      "name": "Jail"
+    },
+    {
+      "id": "camellia",
+      "type": "property",
+      "name": "Baba Farid Tomb",
+      "setId": "rose",
+      "price": 140,
+      "rent": [
+        10,
+        50,
+        150,
+        450,
+        625,
+        750
+      ]
+    },
+    {
+      "id": "rose",
+      "type": "property",
+      "name": "Old Faridabad Bazaar",
+      "setId": "rose",
+      "price": 140,
+      "rent": [
+        10,
+        50,
+        150,
+        450,
+        625,
+        750
+      ]
+    },
+    {
+      "id": "magnolia",
+      "type": "property",
+      "name": "Sector 16 Market",
+      "setId": "rose",
+      "price": 160,
+      "rent": [
+        12,
+        60,
+        180,
+        500,
+        700,
+        900
+      ]
+    },
+    {
+      "id": "electric",
+      "type": "utility",
+      "name": "Faridabad Substation",
+      "price": 150
+    },
+    {
+      "id": "north-station",
+      "type": "station",
+      "name": "Old Faridabad Metro",
+      "price": 200,
+      "mode": "rail"
+    },
+    {
+      "id": "copper",
+      "type": "property",
+      "name": "NIT Market",
+      "setId": "orange",
+      "price": 180,
+      "rent": [
+        14,
+        70,
+        200,
+        550,
+        750,
+        950
+      ]
+    },
+    {
+      "id": "spice",
+      "type": "property",
+      "name": "Rose Garden",
+      "setId": "orange",
+      "price": 180,
+      "rent": [
+        14,
+        70,
+        200,
+        550,
+        750,
+        950
+      ]
+    },
+    {
+      "id": "merchant",
+      "type": "property",
+      "name": "Nahar Singh Stadium",
+      "setId": "orange",
+      "price": 200,
+      "rent": [
+        16,
+        80,
+        220,
+        600,
+        800,
+        1000
+      ]
+    },
+    {
+      "id": "community-2",
+      "type": "card",
+      "name": "Treasure",
+      "deckId": "community"
+    },
+    {
+      "id": "parking",
+      "type": "parking",
+      "name": "Leisure Valley"
+    },
+    {
+      "id": "summit",
+      "type": "property",
+      "name": "Town Park",
+      "setId": "red",
+      "price": 220,
+      "rent": [
+        18,
+        90,
+        250,
+        700,
+        875,
+        1050
+      ]
+    },
+    {
+      "id": "vista",
+      "type": "property",
+      "name": "Sector 12",
+      "setId": "red",
+      "price": 220,
+      "rent": [
+        18,
+        90,
+        250,
+        700,
+        875,
+        1050
+      ]
+    },
+    {
+      "id": "beacon",
+      "type": "property",
+      "name": "Crown Plaza",
+      "setId": "red",
+      "price": 240,
+      "rent": [
+        20,
+        100,
+        300,
+        750,
+        925,
+        1100
+      ]
+    },
+    {
+      "id": "chance-2",
+      "type": "card",
+      "name": "Surprise",
+      "deckId": "chance"
+    },
+    {
+      "id": "east-station",
+      "type": "station",
+      "name": "Ballabhgarh Bus Stand",
+      "price": 200,
+      "mode": "bus"
+    },
+    {
+      "id": "golden",
+      "type": "property",
+      "name": "Ballabhgarh Bazaar",
+      "setId": "yellow",
+      "price": 260,
+      "rent": [
+        22,
+        110,
+        330,
+        800,
+        975,
+        1150
+      ]
+    },
+    {
+      "id": "sunflower",
+      "type": "property",
+      "name": "Rani Ki Chhatri",
+      "setId": "yellow",
+      "price": 260,
+      "rent": [
+        22,
+        110,
+        330,
+        800,
+        975,
+        1150
+      ]
+    },
+    {
+      "id": "amber",
+      "type": "property",
+      "name": "Nahar Singh Palace",
+      "setId": "yellow",
+      "price": 280,
+      "rent": [
+        24,
+        120,
+        360,
+        850,
+        1025,
+        1200
+      ]
+    },
+    {
+      "id": "water",
+      "type": "utility",
+      "name": "Yamuna Water Works",
+      "price": 150
+    },
+    {
+      "id": "go-jail",
+      "type": "go-to-jail",
+      "name": "Go to jail"
+    },
+    {
+      "id": "willow",
+      "type": "property",
+      "name": "Dhauj",
+      "setId": "green",
+      "price": 300,
+      "rent": [
+        26,
+        130,
+        390,
+        900,
+        1100,
+        1275
+      ]
+    },
+    {
+      "id": "cedar",
+      "type": "property",
+      "name": "Mangar Bani",
+      "setId": "green",
+      "price": 300,
+      "rent": [
+        26,
+        130,
+        390,
+        900,
+        1100,
+        1275
+      ]
+    },
+    {
+      "id": "forest",
+      "type": "property",
+      "name": "Pali",
+      "setId": "green",
+      "price": 320,
+      "rent": [
+        28,
+        150,
+        450,
+        1000,
+        1200,
+        1400
+      ]
+    },
+    {
+      "id": "community-3",
+      "type": "card",
+      "name": "Treasure",
+      "deckId": "community"
+    },
+    {
+      "id": "south-station",
+      "type": "station",
+      "name": "Raja Nahar Singh Metro",
+      "price": 200,
+      "mode": "rail"
+    },
+    {
+      "id": "royal",
+      "type": "property",
+      "name": "Tigaon",
+      "setId": "blue",
+      "price": 350,
+      "rent": [
+        35,
+        175,
+        500,
+        1100,
+        1300,
+        1500
+      ]
+    },
+    {
+      "id": "grand",
+      "type": "property",
+      "name": "Kheri Bridge",
+      "setId": "blue",
+      "price": 400,
+      "rent": [
+        50,
+        200,
+        600,
+        1400,
+        1700,
+        2000
+      ]
+    },
+    {
+      "id": "chance-3",
+      "type": "card",
+      "name": "Surprise",
+      "deckId": "chance"
+    },
+    {
+      "id": "luxury-tax",
+      "type": "tax",
+      "name": "Luxury tax",
+      "amount": 100
+    }
+  ],
+  "decks": [
+    {
+      "id": "chance",
+      "name": "Surprise",
+      "cards": [
+        {
+          "id": "advance",
+          "text": "Advance to Start.",
+          "effect": {
+            "type": "move-to",
+            "spaceId": "start",
+            "collectStart": true
+          }
+        },
+        {
+          "id": "dividend",
+          "text": "Your terracotta work wins a fair prize. Collect $50.",
+          "effect": {
+            "type": "collect",
+            "amount": 50
+          }
+        },
+        {
+          "id": "back",
+          "text": "Take a detour. Move back three spaces.",
+          "effect": {
+            "type": "move-by",
+            "spaces": -3
+          }
+        },
+        {
+          "id": "jail",
+          "text": "Go directly to jail.",
+          "effect": {
+            "type": "go-to-jail"
+          }
+        },
+        {
+          "id": "repairs",
+          "text": "Make repairs: $25 per house and $100 per hotel.",
+          "effect": {
+            "type": "repairs",
+            "house": 25,
+            "hotel": 100
+          }
+        },
+        {
+          "id": "release",
+          "text": "Keep this card to leave jail free.",
+          "effect": {
+            "type": "get-out-of-jail"
+          }
+        },
+        {
+          "id": "grand",
+          "text": "Travel to Kheri Bridge.",
+          "effect": {
+            "type": "move-to",
+            "spaceId": "grand",
+            "collectStart": true
+          }
+        },
+        {
+          "id": "rose-trip",
+          "text": "Travel to Old Faridabad Bazaar.",
+          "effect": {
+            "type": "move-to",
+            "spaceId": "rose",
+            "collectStart": true
+          }
+        },
+        {
+          "id": "summit-trip",
+          "text": "Travel to Town Park.",
+          "effect": {
+            "type": "move-to",
+            "spaceId": "summit",
+            "collectStart": true
+          }
+        },
+        {
+          "id": "station-one",
+          "text": "Go to the next station. If owned, pay double rent.",
+          "effect": {
+            "type": "move-nearest",
+            "target": "station",
+            "specialRent": true
+          }
+        },
+        {
+          "id": "station-two",
+          "text": "Catch the next train. If the station is owned, pay double rent.",
+          "effect": {
+            "type": "move-nearest",
+            "target": "station",
+            "specialRent": true
+          }
+        },
+        {
+          "id": "utility-trip",
+          "text": "Go to the next utility. If owned, roll again and pay ten times the result.",
+          "effect": {
+            "type": "move-nearest",
+            "target": "utility",
+            "specialRent": true
+          }
+        },
+        {
+          "id": "west-trip",
+          "text": "Travel to Faridabad Railway Station.",
+          "effect": {
+            "type": "move-to",
+            "spaceId": "west-station",
+            "collectStart": true
+          }
+        },
+        {
+          "id": "fine",
+          "text": "Pay a $15 travel fine.",
+          "effect": {
+            "type": "pay",
+            "amount": 15
+          }
+        },
+        {
+          "id": "celebration",
+          "text": "Host a celebration. Pay each player $50.",
+          "effect": {
+            "type": "pay-each",
+            "amount": 50
+          }
+        },
+        {
+          "id": "investment",
+          "text": "An investment matures. Collect $150.",
+          "effect": {
+            "type": "collect",
+            "amount": 150
+          }
+        }
+      ]
+    },
+    {
+      "id": "community",
+      "name": "Treasure",
+      "cards": [
+        {
+          "id": "refund",
+          "text": "A bank error in your favor. Collect $200.",
+          "effect": {
+            "type": "collect",
+            "amount": 200
+          }
+        },
+        {
+          "id": "doctor",
+          "text": "Pay a $50 bill.",
+          "effect": {
+            "type": "pay",
+            "amount": 50
+          }
+        },
+        {
+          "id": "birthday",
+          "text": "It is your birthday. Collect $10 from every player.",
+          "effect": {
+            "type": "collect-from-each",
+            "amount": 10
+          }
+        },
+        {
+          "id": "street",
+          "text": "Pay $50 for street repairs.",
+          "effect": {
+            "type": "pay",
+            "amount": 50
+          }
+        },
+        {
+          "id": "start",
+          "text": "Advance to Start.",
+          "effect": {
+            "type": "move-to",
+            "spaceId": "start",
+            "collectStart": true
+          }
+        },
+        {
+          "id": "release",
+          "text": "Keep this card to leave jail free.",
+          "effect": {
+            "type": "get-out-of-jail"
+          }
+        },
+        {
+          "id": "jail",
+          "text": "Go directly to jail.",
+          "effect": {
+            "type": "go-to-jail"
+          }
+        },
+        {
+          "id": "insurance",
+          "text": "An insurance policy pays out. Collect $100.",
+          "effect": {
+            "type": "collect",
+            "amount": 100
+          }
+        },
+        {
+          "id": "refund-small",
+          "text": "A small refund arrives. Collect $20.",
+          "effect": {
+            "type": "collect",
+            "amount": 20
+          }
+        },
+        {
+          "id": "fund",
+          "text": "A community fund matures. Collect $100.",
+          "effect": {
+            "type": "collect",
+            "amount": 100
+          }
+        },
+        {
+          "id": "inheritance",
+          "text": "You receive an inheritance. Collect $100.",
+          "effect": {
+            "type": "collect",
+            "amount": 100
+          }
+        },
+        {
+          "id": "prize",
+          "text": "Win a local contest. Collect $10.",
+          "effect": {
+            "type": "collect",
+            "amount": 10
+          }
+        },
+        {
+          "id": "tax-refund",
+          "text": "Receive a $20 tax refund.",
+          "effect": {
+            "type": "collect",
+            "amount": 20
+          }
+        },
+        {
+          "id": "services",
+          "text": "Pay $100 for services.",
+          "effect": {
+            "type": "pay",
+            "amount": 100
+          }
+        },
+        {
+          "id": "tuition",
+          "text": "Pay $50 for tuition.",
+          "effect": {
+            "type": "pay",
+            "amount": 50
+          }
+        },
+        {
+          "id": "repairs",
+          "text": "Pay for repairs: $40 per house and $115 per hotel.",
+          "effect": {
+            "type": "repairs",
+            "house": 40,
+            "hotel": 115
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -4,11 +4,33 @@ import { featuredCommunityMaps, mapPresets } from './map-presets';
 import { validateMap } from './validate-map';
 import { spacesPerSide, tileEdge, tilePosition } from './board-geometry';
 import { fortuneBelt, fourFrontiers, landmarkStakes } from './preset-boards';
+import { randomizePreset } from './randomized-presets';
 import { buyProperty, changeBuilding, newGame, roll } from './turns';
 import { defaultSettings } from './types';
 import { outcomeCue } from '../client/game-cues';
 
 const players = [{ id: 'a', name: 'Alex' }, { id: 'b', name: 'Morgan' }];
+
+it.each([fourFrontiers, fortuneBelt, landmarkStakes])('draws new places for $name while preserving its rules and property IDs', (preset) => {
+  const variant = randomizePreset(preset, () => 0);
+  expect(variant).not.toEqual(randomizePreset(preset, (max) => max - 1));
+  expect(validateMap(variant)).toEqual([]);
+  expect(variant.spaces.map(({ id }) => id)).toEqual(preset.spaces.map(({ id }) => id));
+  const flags = variant.sets.map(({ id }) => {
+    const spaces = variant.spaces.filter((space) => space.type === 'property' && space.setId === id);
+    const setFlags = new Set(spaces.map((space) => space.flag));
+    expect(setFlags.size).toBe(1);
+    return spaces[0].flag;
+  });
+  expect(new Set(flags).size).toBe(variant.sets.length);
+});
+
+it('preserves Grand Tour, community boards, and edited versions of the presets', () => {
+  const modified = { ...fortuneBelt, salary: 250 };
+  for (const map of [mapPresets[0].map, ...featuredCommunityMaps.map((entry) => entry.map), modified]) {
+    expect(randomizePreset(map)).toBe(map);
+  }
+});
 
 it.each([...mapPresets, ...featuredCommunityMaps])('$map.name imports and passes the game rules', ({ map }) => {
   const imported = parseMap(JSON.parse(JSON.stringify(map)));

@@ -68,7 +68,7 @@ export function MapLibrary({ useLabel, onUse, onClose, draft }: Props) {
           disabled={working} aria-pressed={id === selectedId} onClick={() => setPresetsId(id)}>{map.name}</button>) : <>
           {featuredCommunityMaps.map(({ id, map }) => <button type="button" key={id}
             aria-pressed={id === selectedId} disabled={working} onClick={() => { setFeaturedId(id); setCommunity(undefined); }}>
-            <strong>{map.name}</strong><small>By Riskit</small>
+            <strong>{map.name}</strong><small>By Aditya</small>
           </button>)}
           {page?.items.map((entry) => <button type="button" key={entry.id} disabled={working} aria-pressed={entry.id === selectedId}
             onClick={() => void run(async () => {
@@ -83,7 +83,7 @@ export function MapLibrary({ useLabel, onUse, onClose, draft }: Props) {
         </>}
       </div>
       <section className="map-library-preview" aria-label="Selected map">
-        <div><h3>{selected.name}</h3><p>{selected.description}</p></div>
+        <div><h3>{selected.name}</h3><p>{selected.description}{section === 'presets' && preset.id !== 'grand-tour' ? ' The places change each match.' : ''}</p></div>
         <Board map={selected} />
         <div className="map-library-actions">
           <button className="primary" disabled={working} onClick={() => void run(async () => {

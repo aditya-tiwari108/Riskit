@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { classicMap } from '../game/classic-map';
 import { defaultSettings } from '../game/types';
-import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, selectToken, sendChat, startRoom, updateLobby, type RoomStore, type StoredRoom } from './rooms';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, rematchRoom, selectToken, sendChat, startRoom, updateLobby, type RoomStore, type StoredRoom } from './rooms';
+import { landmarkStakes } from '../game/preset-boards';
 
 class MemoryStore implements RoomStore {
   room: StoredRoom | null = null;
@@ -181,6 +182,29 @@ it('publishes bot actions separately until a human can take their turn', async (
   expect(result.state?.players[result.state.current].name).toBe('Host');
 });
 
+it('lets a player concede and the host open a new match with new settings under the same code', async () => {
+  const store = new MemoryStore();
+  const { room, inviteSecret } = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: defaultSettings });
+  const guest = await joinRoomByCode(store, 'guest', inviteSecret, 'Guest');
+  const started = await startRoom(store, 'host', room.id, crypto.randomUUID());
+  await expect(rematchRoom(store, 'host', room.id, crypto.randomUUID())).rejects.toThrow('Finish this match');
+  const finished = await actInRoom(store, 'guest', room.id, started.version, crypto.randomUUID(), { type: 'concede' });
+  expect(finished.state).toMatchObject({ phase: 'finished', winner: started.yourSeatId });
+  await expect(rematchRoom(store, 'guest', room.id, crypto.randomUUID())).rejects.toThrow('Only the host');
+  const lobby = await rematchRoom(store, 'host', room.id, crypto.randomUUID());
+  expect(lobby).toMatchObject({ id: room.id, status: 'lobby', state: null, seats: started.seats });
+  const changed = await updateLobby(store, 'host', room.id, lobby.version, crypto.randomUUID(), {
+    settings: { ...lobby.settings, startingCash: 3000 }, map: landmarkStakes,
+  });
+  expect(changed.map.name).toBe('Landmark Stakes');
+  const rematch = await startRoom(store, 'host', room.id, crypto.randomUUID());
+  const returned = await joinRoomByCode(store, 'guest', inviteSecret, 'Guest');
+  expect(returned.yourSeatId).toBe(guest.yourSeatId);
+  expect(returned.map).toEqual(rematch.map);
+  expect(rematch.map.spaces).toEqual(rematch.state?.map.spaces);
+  expect(rematch.state?.players.every((player) => !player.bankrupt && player.cash === 3000 && player.position === 0)).toBe(true);
+});
+
 it('synchronizes simultaneous bids and charges only the winner when the auction closes', async () => {
   const store = new MemoryStore();
   const { room, inviteSecret } = await createRoom(store, 'host', { name: 'Host', map: classicMap, settings: { ...defaultSettings, randomizeOrder: false } });
@@ -190,6 +214,12 @@ it('synchronizes simultaneous bids and charges only the winner when the auction 
   store.room!.state!.pendingSpace = 'cobbler';
   const opened = await actInRoom(store, 'host', room.id, started.version, crypto.randomUUID(), { type: 'decline' });
   const auctionId = opened.state!.auction!.id;
+  const ready = (user: string) => actInRoom(store, user, room.id, opened.version, crypto.randomUUID(), { type: 'auction-ready', auctionId });
+  await Promise.all([ready('host'), ready('guest')]);
+  const startedAuction = store.room!.state!.auction!;
+  if (!startedAuction.id) throw new Error('Timed auction did not start');
+  expect(startedAuction.waiting).toBeUndefined();
+  startedAuction.startsAt = Date.now() - 1;
   const bid = (user: string, amount: number) => actInRoom(store, user, room.id, opened.version, crypto.randomUUID(), { type: 'auction', auctionId, bid: amount });
   await Promise.allSettled([bid('host', 20), bid('guest', 30)]);
   expect(store.room!.state!.auction).toMatchObject({ highestBidder: guest.yourSeatId, bid: 30 });

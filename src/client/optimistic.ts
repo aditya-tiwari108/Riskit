@@ -1,6 +1,6 @@
 import type { RoomView } from './online';
 import { mortgageError, mortgageValue, unmortgageCost } from '../game/economy';
-import { buyProperty, endTurn } from '../game/turns';
+import { buyProperty, canImproveProperty, endTurn } from '../game/turns';
 
 type VisibleGame = NonNullable<RoomView['state']>;
 
@@ -16,7 +16,7 @@ export function previewEndTurn(game: VisibleGame, actor: string): VisibleGame | 
 
 // Use the same validation and values as the server, without inventing hidden deck data.
 export function previewMortgage(game: VisibleGame, actor: string, spaceId: string, mortgage: boolean): VisibleGame | null {
-  if (!['roll', 'buy', 'end', 'debt'].includes(game.phase) || (game.phase === 'debt' && game.debt?.playerId !== actor)) return null;
+  if (!['roll', 'buy', 'end'].includes(game.phase) || (!mortgage && !canImproveProperty(game, actor))) return null;
   const player = game.players.find((item) => item.id === actor);
   const space = game.map.spaces.find((item) => item.id === spaceId);
   if (!player || player.bankrupt || !space || !('price' in space) || mortgageError(game.map, game.settings, game.holdings, actor, spaceId, mortgage, player.cash)) return null;

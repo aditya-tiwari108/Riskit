@@ -6,6 +6,7 @@ import { TileIcon } from './TileIcon';
 import type { RoomView } from './client/online';
 import { buildingChangeError, mortgageError, mortgageValue, ownsSet, unmortgageCost } from './game/economy';
 import { spacesPerSide } from './game/board-geometry';
+import { canImproveProperty } from './game/turns';
 import { startPayout, type BoardMap, type GameSettings, type Space } from './game/types';
 
 export type Inspection = { index: number; spaceId: string; source: 'board' | 'list'; anchor: HTMLButtonElement };
@@ -53,12 +54,14 @@ export function PropertyPopover({ inspection, map, settings, game, seatId, busy,
   const canManage = Boolean(game && me && owner?.id === seatId && !me.bankrupt &&
     (['roll', 'buy', 'end'].includes(game.phase) || (game.phase === 'debt' && game.debt?.playerId === seatId)));
   const canBuild = canManage && space.type === 'property' && game && me;
-  const buildError = canBuild ? buildingChangeError(map, settings, game.holdings, me.id, space.id, 1, me.cash) : null;
+  const buildError = canBuild ? !canImproveProperty(game, me.id) ? 'You can build only on your turn.'
+    : buildingChangeError(map, settings, game.holdings, me.id, space.id, 1, me.cash) : null;
   const sellError = canBuild ? buildingChangeError(map, settings, game.holdings, me.id, space.id, -1, me.cash) : null;
   const canSellSet = canBuild && ownsSet(map, game.holdings, me.id, space.setId) &&
     map.spaces.some((item) => item.type === 'property' && item.setId === space.setId && game.holdings[item.id]?.buildings > 0);
   const mortgageProblem = canManage && settings.mortgage && game && me
-    ? mortgageError(map, settings, game.holdings, me.id, space.id, !mortgaged, me.cash) : null;
+    ? mortgaged && !canImproveProperty(game, me.id) ? 'You can unmortgage only on your turn.'
+      : mortgageError(map, settings, game.holdings, me.id, space.id, !mortgaged, me.cash) : null;
 
   useLayoutEffect(() => {
     const panel = popup.current;
@@ -95,7 +98,7 @@ export function PropertyPopover({ inspection, map, settings, game, seatId, busy,
     {ownable ? <>
       {showSet && <div className="deed-set" aria-label="Property set">
         <strong>{showSet.name}</strong><span>{setMembers.length} {setMembers.length === 1 ? 'property' : 'properties'}</span>
-        {setMembers.length > 1 && <p>{setMembers.map(({ name }) => name).join(' · ')}</p>}
+        {setMembers.length > 1 && <p>{setMembers.map(({ name }) => name).join(', ')}</p>}
       </div>}
       <RentSchedule space={space} map={map} game={game} settings={settings} owner={owner?.id} level={level} paused={rentPaused} />
       {rentPaused && <p className="deed-note">{mortgaged ? 'Rent paused while mortgaged.' : 'Rent paused while the owner is in jail.'}</p>}
