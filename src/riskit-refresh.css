@@ -8,11 +8,11 @@ body{background:var(--page);color:var(--ink)}
 .topbar{height:66px;border:0;padding:0 4%;gap:28px}
 .topbar nav{margin-left:auto}.topbar nav button{color:var(--muted)}
 .topbar nav{gap:clamp(15px,2.6vw,34px)}.topbar nav button.active{border-bottom-color:var(--accent);color:var(--ink)}
-.brand{font:800 24px 'DM Sans',sans-serif;letter-spacing:-1px}.brand-mark{width:30px;height:30px}
+.brand{font:800 24px 'DM Sans',sans-serif;letter-spacing:-1px;gap:9px}.brand-logo{display:block;flex:none}
 .primary{background:var(--primary-bg);color:var(--primary-ink)}.primary:hover:not(:disabled){background:color-mix(in oklab,var(--primary-bg) 93%,white)}
 .outline-button{background:var(--raised);border-color:var(--line);color:var(--ink)}.outline-button:hover:not(:disabled){background:color-mix(in oklab,var(--raised) 82%,var(--ink))}
 .text-button,.back{color:var(--muted)}.panel{background:var(--surface);border-color:var(--line)}
-.brand{color:var(--ink)}.brand-dot,.wordmark-dot{color:var(--accent)}.brand-mark{background:var(--accent);color:var(--accent-ink)}
+.brand{color:var(--ink)}.brand-dot,.wordmark-dot{color:var(--accent)}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline-color:var(--accent)}
 .switch{background:var(--raised)}.switch.on{background:var(--primary-bg)}.switch.on span{background:var(--primary-ink)}.setting-icon{color:var(--muted)}
 .form-row select,.editor-panel input,.editor-panel select,.card-editor select,.card-editor input,.set-row input,.join-box input,.nickname-input,.public-rooms>input,.action-panel input,.trade-form input,.trade-form select,.space-select select{background:var(--raised);border-color:var(--control-line);color:var(--ink)}
@@ -182,6 +182,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .edge-left .tile-owner-band{left:0;top:0;bottom:0;width:34%}.edge-right .tile-owner-band{right:0;top:0;bottom:0;width:34%}
 .is-mortgaged .tile-owner-band{background:repeating-linear-gradient(135deg,var(--owner-color) 0 6px,#252238 6px 10px)}
 .game-tile .tile-owner-band { display: grid; place-items: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .tile-owner-band.purchase-reveal { animation: purchase-reveal 200ms ease-out both; }
+}
+@keyframes purchase-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 .tile-improvements {
   display: inline-flex;
   align-items: center;

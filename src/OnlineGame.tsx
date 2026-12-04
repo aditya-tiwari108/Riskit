@@ -30,6 +30,8 @@ const dollars = (value: number) => `$${value.toLocaleString()}`;
 const diceReadTime = 180;
 type Movement = { id: string; path: number[]; teleport: boolean };
 type Presentation = { readyAt: number; movement?: Movement; onArrival?: () => void };
+type CashChange = { amount: number; version: number; purchasedSpace?: string };
+type PurchaseFeedback = { space: string; actor: string; entry: string; cash: CashChange };
 
 export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onExit }: Props) {
   const [room, setRoom] = useState(initialRoom);
@@ -38,14 +40,14 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const [busy, setBusy] = useState(false);
   const [rolling, setRolling] = useState(false);
   const [rollingReplay, setRollingReplay] = useState(false);
-  const [optimistic, setOptimistic] = useState<{ version: number; game: NonNullable<RoomView['state']> } | null>(null);
+  const [optimistic, setOptimistic] = useState<{ version: number; game: NonNullable<RoomView['state']>; purchase?: PurchaseFeedback } | null>(null);
   const requestInFlight = useRef(false);
   const resumeRoomSync = useRef<(() => void) | null>(null);
-  const soundedPurchase = useRef<{ space: string; actor: string; entry: string } | null>(null);
+  const presentedPurchase = useRef<PurchaseFeedback | null>(null);
   const localRollStarted = useRef<number | null>(null);
   const [displayRoll, setDisplayRoll] = useState(() => initialRoom.state?.log.map(readRoll).filter((roll) => roll !== null).at(-1));
   const [cardReveal, setCardReveal] = useState<{ id: string; deck: string; deckId: string; text: string; player: string } | null>(null);
-  const [cashChanges, setCashChanges] = useState<Record<string, { amount: number; version: number }>>({});
+  const [cashChanges, setCashChanges] = useState<Record<string, CashChange>>({});
   const [visibleCash, setVisibleCash] = useState<Record<string, number>>({});
   const [visibleLog, setVisibleLog] = useState(initialRoom.state?.log ?? []);
   const cashTimers = useRef<number[]>([]);
@@ -191,12 +193,31 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     };
   }, []);
 
+  const showCashChanges = useCallback((changes: Record<string, CashChange>) => {
+    if (!Object.keys(changes).length) return;
+    setCashChanges((current) => ({ ...current, ...changes }));
+    const timer = window.setTimeout(() => {
+      setCashChanges((current) => Object.fromEntries(Object.entries(current).filter(([id, change]) => changes[id] !== change)));
+      cashTimers.current = cashTimers.current.filter((item) => item !== timer);
+    }, 1500);
+    cashTimers.current.push(timer);
+  }, []);
+
+  useLayoutEffect(() => {
+    const purchase = optimistic?.purchase;
+    if (!purchase || optimistic.version !== room.version || presentedPurchase.current === purchase) return;
+    presentedPurchase.current = purchase;
+    if (purchase.cash.amount) showCashChanges({ [purchase.actor]: purchase.cash });
+    playSound('purchase');
+  }, [optimistic, room.version, showCashChanges]);
+
   async function send(body: Record<string, unknown>) {
     if (requestInFlight.current) return false;
     requestInFlight.current = true;
     setBusy(true); setError('');
     const command = body.command as { type?: string; spaceId?: string; mortgage?: boolean; tradeId?: string } | undefined;
     const isRoll = body.type === 'act' && command?.type === 'roll';
+    let purchase: PurchaseFeedback | undefined;
     const rollStarted = performance.now();
     if (isRoll) {
       if (rollTimer.current !== null) window.clearTimeout(rollTimer.current);
@@ -212,8 +233,11 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       const preview = previewPurchase(room.state, room.yourSeatId);
       const entry = preview?.log.at(-1);
       if (preview && entry) {
-        setOptimistic({ version: room.version, game: preview });
-        if (playSound('purchase')) soundedPurchase.current = { space: room.state.pendingSpace, actor: room.yourSeatId, entry };
+        const actor = room.yourSeatId;
+        const space = room.state.pendingSpace;
+        const amount = preview.players[preview.current].cash - room.state.players[room.state.current].cash;
+        purchase = { space, actor, entry, cash: { amount, version: room.version + 1, purchasedSpace: space } };
+        setOptimistic({ version: room.version, game: preview, purchase });
       }
     }
     try {
@@ -232,7 +256,11 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       receiveRoom(next);
       return true;
     } catch (cause) {
-      if (command?.type === 'buy') soundedPurchase.current = null;
+      if (purchase && presentedPurchase.current === purchase) {
+        presentedPurchase.current = null;
+        const failed = purchase;
+        setCashChanges((current) => Object.fromEntries(Object.entries(current).filter(([, change]) => change !== failed.cash)));
+      }
       setOptimistic(null);
       const message = cause instanceof Error ? cause.message : 'Could not complete that action.';
       if (body.type !== 'continue-bots' || !message.includes('refresh')) setError(message);
@@ -422,10 +450,10 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
         (previous.buildings !== holding.buildings || (holding.owner !== room.yourSeatId && previous.mortgaged !== holding.mortgaged));
     });
     const cashIncrease = changes.some(([id, change]) => id === room.yourSeatId && change.amount > 0);
-    const purchase = soundedPurchase.current;
-    const heardPurchase = purchase && game.holdings[purchase.space]?.owner === purchase.actor && newLog.includes(purchase.entry);
-    if (heardPurchase) soundedPurchase.current = null;
-    const cue = outcomeCue(heardPurchase ? newLog.filter((entry) => entry !== purchase.entry) : newLog, {
+    const purchase = presentedPurchase.current;
+    const alreadyPresented = purchase && game.holdings[purchase.space]?.owner === purchase.actor && newLog.includes(purchase.entry) ? purchase : null;
+    if (alreadyPresented) presentedPurchase.current = null;
+    const cue = outcomeCue(alreadyPresented ? newLog.filter((entry) => entry !== alreadyPresented.entry) : newLog, {
       turnStarted,
       finished: game.phase === 'finished' && old?.phase !== 'finished' ? game.winner === room.yourSeatId ? 'win' : 'loss' : undefined,
       auctionStarted: Boolean(game.auction && (!old?.auction || game.pendingSpace !== old.pendingSpace)),
@@ -447,15 +475,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       }
       else if (movements.length && !draw) playSound('land');
       if (turnStarted && cue !== 'turn') playSound('turn', .23);
-      if (changes.length) {
-        setCashChanges((current) => ({ ...current, ...Object.fromEntries(changes) }));
-        const version = room.version;
-        const timer = window.setTimeout(() => {
-          setCashChanges((current) => Object.fromEntries(Object.entries(current).filter(([, change]) => change.version !== version)));
-          cashTimers.current = cashTimers.current.filter((item) => item !== timer);
-        }, 1500);
-        cashTimers.current.push(timer);
-      }
+      showCashChanges(Object.fromEntries(changes.filter(([id, change]) => id !== alreadyPresented?.actor || change.amount !== alreadyPresented.cash.amount)));
     };
     for (const movement of movements) motionQueue.current.push({ readyAt, movement });
     motionQueue.current.push({ readyAt, onArrival });
@@ -552,8 +572,9 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       const occupants = game.players.filter((player) => !player.bankrupt && (visualPositions[player.id] ?? player.position) === index);
       const ownerId = game.holdings[item.id]?.owner; const ownerIndex = game.players.findIndex((player) => player.id === ownerId);
       const owner = ownerIndex >= 0 ? game.players[ownerIndex] : null; const buildings = game.holdings[item.id]?.buildings ?? 0;
+      const justPurchased = owner && cashChanges[owner.id]?.purchasedSpace === item.id;
       const style = { ...tilePosition(index, side), '--tile-accent': item.tileColor ?? set?.color ?? '#686185', '--owner-color': owner ? playerColor(owner.id) : undefined } as React.CSSProperties;
-      return <button key={item.id} data-tile-index={index} className={`game-tile tile-${item.type} ${item.tileColor ? 'custom-tile-color' : ''} ${tileEdge(index, side)} ${price ? 'has-price' : ''} ${item.flag ? 'has-flag' : ''} ${inspection?.index === index ? 'selected' : ''} ${owner ? 'is-owned' : ''} ${game.holdings[item.id]?.mortgaged ? 'is-mortgaged' : ''}`} style={style} onClick={(event) => inspect(index, event.currentTarget)} aria-haspopup="dialog" aria-expanded={inspection?.source === 'board' && inspection.index === index} title={item.name} aria-label={`${item.name}${owner ? `, owned by ${owner.name}` : ''}${buildings ? `, ${buildingLabel(buildings)}` : ''}${occupants.length ? `, players: ${occupants.map((player) => player.name).join(', ')}` : ''}`}><TileBackdrop space={item} theme={room.map.theme} /><span className="tile-color" style={{ background: set?.color ?? 'transparent' }} /><TileFace space={item} /><FlagBadge code={item.flag} />{price && (owner ? <span className="tile-owner-band" aria-hidden="true">
+      return <button key={item.id} data-tile-index={index} className={`game-tile tile-${item.type} ${item.tileColor ? 'custom-tile-color' : ''} ${tileEdge(index, side)} ${price ? 'has-price' : ''} ${item.flag ? 'has-flag' : ''} ${inspection?.index === index ? 'selected' : ''} ${owner ? 'is-owned' : ''} ${game.holdings[item.id]?.mortgaged ? 'is-mortgaged' : ''}`} style={style} onClick={(event) => inspect(index, event.currentTarget)} aria-haspopup="dialog" aria-expanded={inspection?.source === 'board' && inspection.index === index} title={item.name} aria-label={`${item.name}${owner ? `, owned by ${owner.name}` : ''}${buildings ? `, ${buildingLabel(buildings)}` : ''}${occupants.length ? `, players: ${occupants.map((player) => player.name).join(', ')}` : ''}`}><TileBackdrop space={item} theme={room.map.theme} /><span className="tile-color" style={{ background: set?.color ?? 'transparent' }} /><TileFace space={item} /><FlagBadge code={item.flag} />{price && (owner ? <span className={`tile-owner-band${justPurchased ? ' purchase-reveal' : ''}`} aria-hidden="true">
         {buildings > 0 && <span className={`tile-improvements${buildings === 5 ? ' hotel' : ''}`}>
           {buildings === 5 ? <Hotel strokeWidth={2.5} /> : <><House strokeWidth={2.5} /><b>×{buildings}</b></>}
         </span>}

@@ -104,13 +104,16 @@ export function playSound(kind: Sound, delay = 0) {
     return true;
   }
   const started = performance.now();
+  // Skip the silent lead-in of the purchase recording so the first note lands with the UI.
+  const offset = kind === 'purchase' ? .075 : 0;
+  const maxWait = kind === 'purchase' ? 150 : 1500;
   void Promise.all([loadClip(context, clips[kind]), resuming]).then(([buffer]) => {
-    if (!buffer || revision !== muteRevision || context.state !== 'running' || performance.now() - started > 1500) return;
+    if (!buffer || revision !== muteRevision || context.state !== 'running' || performance.now() - started > maxWait) return;
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.connect(destination);
     source.onended = () => { playing.delete(source); source.disconnect(); };
-    source.start(Math.max(context.currentTime, scheduledAt), 0);
+    source.start(Math.max(context.currentTime, scheduledAt), offset);
     playing.add(source);
   }).catch(() => { /* Sound must never delay or interrupt a turn. */ });
   return true;
