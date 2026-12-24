@@ -408,13 +408,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 }
 .player-row[data-bankrupt] { color:var(--muted); }
 .player-row[data-bankrupt] strong { text-decoration:line-through .13em; }
-.player-avatar[data-bankrupt] { filter:grayscale(.82); }
+.player-avatar[data-bankrupt] { background-color:#9e9ba3; background-blend-mode:normal,luminosity; }
 .player-avatar[data-bankrupt] .avatar-eyes i::before {
   top:50%; width:80%; border-radius:0;
   background:linear-gradient(45deg,transparent 39%,#201a26 40% 60%,transparent 61%),
     linear-gradient(-45deg,transparent 39%,#201a26 40% 60%,transparent 61%);
 }
-.player-avatar[data-bankrupt] .avatar-smile { left:39%; width:22%; border-radius:0; rotate:-8deg; }
+.player-avatar .avatar-mouth { position:absolute; left:31%; top:72%; width:44%; height:36%; }
 .table-art .table-piece { position:absolute; }
 .appearance-picker {
   min-height:min(calc(100dvh - 20px),650px);

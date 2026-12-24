@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Check, Palette, X } from 'lucide-react';
 
-const themes = ['Obsidian', 'Midnight', 'Evergreen', 'Amethyst', 'Ember'];
+const themes = ['Obsidian', 'Melon', 'Bookcloth', 'Arcade'];
 
 function applyTheme(name: string) {
   const root = document.documentElement;
