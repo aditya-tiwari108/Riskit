@@ -1,6 +1,7 @@
 import { ArrowRight, Check } from 'lucide-react';
 import { tokens, type TokenId } from './game/tokens';
 import { PlayerAvatar } from './PlayerAvatar';
+import { ThemeChoices } from './ThemePicker';
 
 type Props = {
   selected: TokenId; taken: ReadonlySet<TokenId>; busy: boolean;
@@ -21,6 +22,7 @@ export function TokenPicker({ selected, taken, busy, onSelect, onConfirm, onCanc
           </span>
         </label>)}
       </fieldset>
+      {!onCancel && <ThemeChoices />}
       <div className="appearance-actions">
         {onCancel && <button className="outline-button" disabled={busy} onClick={onCancel}>Cancel</button>}
         <button className="primary" disabled={busy} onClick={onConfirm}>{onCancel ? <Check size={17} aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />}{onCancel ? 'Save token' : 'Enter lobby'}</button>
