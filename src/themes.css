@@ -1,0 +1,47 @@
+:root { background:var(--page); }
+[data-theme="Obsidian"] {
+  --page:#0c0c0c; --surface:#232323; --raised:#2c2c2c; --line:#4a4a4a; --control-line:#77716a;
+  --ink:#f5f0e9; --muted:#c6baab; --accent:#bea98e; --accent-ink:#211a13; --table:#111110; --tile-base:#2f2d2b;
+}
+[data-theme="Midnight"] {
+  --page:#0a1221; --surface:#142239; --raised:#203451; --line:#354d70; --control-line:#647fa3;
+  --ink:#eff6ff; --muted:#afc4df; --accent:#87cdfc; --accent-ink:#08213b; --table:#0e192c; --tile-base:#253854;
+}
+[data-theme="Evergreen"] {
+  --page:#091916; --surface:#132c26; --raised:#1d3d34; --line:#33594d; --control-line:#638d7d;
+  --ink:#effbf2; --muted:#b0cfc1; --accent:#87e0b4; --accent-ink:#07271b; --table:#0d211c; --tile-base:#243d35;
+}
+[data-theme="Amethyst"] {
+  --page:#161123; --surface:#261e39; --raised:#372b4e; --line:#574674; --control-line:#8b73ae;
+  --ink:#faf4ff; --muted:#cec0e4; --accent:#d0afff; --accent-ink:#29133e; --table:#1c1630; --tile-base:#3b3050;
+}
+[data-theme="Ember"] {
+  --page:#1b1012; --surface:#301d21; --raised:#452a2b; --line:#664043; --control-line:#a3716b;
+  --ink:#fff4ea; --muted:#e3bfb5; --accent:#ffac88; --accent-ink:#371611; --table:#241517; --tile-base:#432f30;
+}
+.theme-trigger { gap:7px; min-height:40px; }
+.theme-picker {
+  width:min(340px,92vw); padding:16px; background:var(--surface); color:var(--ink);
+  border:1px solid var(--line); border-radius:18px; box-shadow:0 18px 64px #0007;
+}
+.theme-picker::backdrop { background:#0007; }
+.theme-picker header { display:flex; align-items:center; justify-content:space-between; padding-left:5px; }
+.theme-picker h2 { font:700 19px 'DM Sans',sans-serif; margin:0; }
+.theme-picker .room-icon-button { width:40px; height:40px; }
+.theme-option {
+  display:flex; align-items:center; gap:14px; width:100%; min-height:54px; margin-top:8px;
+  padding:10px 14px; color:var(--ink); background:var(--page); border:1px solid var(--line);
+  font-size:14px; font-weight:700; border-radius:10px;
+}
+.theme-option:is(:hover,[aria-pressed=true]) { border-color:var(--accent); }
+.theme-option svg { margin-left:auto; color:var(--accent); }
+.theme-option span {
+  width:64px; height:24px; border-radius:6px;
+  background:linear-gradient(110deg,var(--raised) 33%,var(--control-line) 33% 64%,var(--accent) 64%);
+}
+.chat-heading { flex-wrap:wrap; }
+.chat-heading .room-tools { margin-left:auto; }
+@media(max-width:480px) {
+  .topbar { gap:12px; }
+  .theme-trigger { padding:8px; }
+}

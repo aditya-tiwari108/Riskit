@@ -1,3 +1,5 @@
+import { limitedConnection } from './connection';
+
 const clips = {
   start: 'start', dice: 'dice', turn: 'turn', playerIn: 'player-in', playerOut: 'player-out',
   chatIn: 'chat-in', chatMention: 'chat-mention', chatOut: 'chat-out',
@@ -48,8 +50,10 @@ export function unlockSound() {
       output = audio.createGain();
       output.gain.value = volume;
       output.connect(audio.destination);
-      for (const clip of ['dice', 'start', 'turn', 'purchase', 'payment', 'earnings', 'jail-entry'] as const) {
-        void loadClip(audio, clip);
+      if (!limitedConnection()) {
+        for (const clip of ['dice', 'start', 'turn', 'purchase', 'payment', 'earnings', 'jail-entry'] as const) {
+          void loadClip(audio, clip);
+        }
       }
     }
     if (audio.state !== 'running' && !resuming) {

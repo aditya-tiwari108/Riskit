@@ -1,3 +1,9 @@
+.sync-status {
+  position:fixed; top:max(10px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:100;
+  max-width:90vw; width:max-content; padding:9px 14px; border-radius:12px; pointer-events:none;
+  background:var(--raised); color:var(--ink); border:1px solid var(--control-line); box-shadow:0 4px 18px #0005;
+  font-size:13px; font-weight:700; text-align:center;
+}
 .game-sidebar { grid-template-columns: minmax(0, 1fr); }
 .game-sidebar-panels { display: grid; gap: 14px; min-width: 0; }
 .game-sidebar .player-row {

@@ -56,6 +56,9 @@ export class MemoryRoomStore implements RoomStore {
     if (room.status === 'lobby' && room.hostId === userId) room.hostId = nextHost.userId;
     this.touch(room);
   }
+  async hasRequest(id: string, requestId: string) {
+    return this.requests.get(id)?.has(requestId) ?? false;
+  }
   async compareAndSwap(id: string, version: number, next: StoredRoom, requestId: string) {
     const requests = this.requests.get(id) ?? new Set<string>();
     if (requests.has(requestId)) return 'duplicate' as const;

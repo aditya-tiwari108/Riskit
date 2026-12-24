@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { pips } from './game/dice';
+import { limitedConnection } from './client/connection';
 
 type DiceSurface = NonNullable<ReturnType<typeof import('./client/dice-renderer').attachDie>>;
 
@@ -11,6 +12,7 @@ export const Die = memo(function Die({ value, rolling = false, direction = 1 }: 
   const [painted, setPainted] = useState(false);
 
   useEffect(() => {
+    if (limitedConnection()) return;
     let mounted = true;
     void import('./client/dice-renderer').then(({ attachDie }) => {
       if (!mounted || !canvas.current) return;

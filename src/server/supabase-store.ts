@@ -41,6 +41,13 @@ export class SupabaseRoomStore implements RoomStore {
     if (error) throw new Error('Could not update the room connection.');
   }
 
+  async hasRequest(id: string, requestId: string) {
+    const { data, error } = await this.db.from('riskit_requests').select('request_id')
+      .eq('room_id', id).eq('request_id', requestId).maybeSingle();
+    if (error) throw new Error('Could not verify the previous request.');
+    return Boolean(data);
+  }
+
   async compareAndSwap(id: string, expectedVersion: number, next: StoredRoom, requestId: string): Promise<'saved' | 'conflict' | 'duplicate'> {
     const { data, error } = await this.db.rpc('riskit_save_room', { p_room_id: id, p_expected_version: expectedVersion, p_room: next, p_request_id: requestId });
     if (error || !['saved', 'conflict', 'duplicate'].includes(data)) throw new Error('Could not save the room.');

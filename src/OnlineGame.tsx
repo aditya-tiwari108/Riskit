@@ -11,6 +11,7 @@ import { LobbySettings } from './LobbySettings';
 import { RoomChat } from './RoomChat';
 import { RoomDrawer } from './RoomDrawer';
 import { TokenPicker } from './TokenPicker';
+import { ThemePicker } from './ThemePicker';
 import { PlayerAvatar } from './PlayerAvatar';
 import { PropertyPopover, buildingLabel, type Inspection } from './PropertyPopover';
 import { Die } from './Die';
@@ -89,6 +90,12 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const connectionFailures = useRef(0);
   const roomRefresh = useRef<Promise<number | null> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (!busy) { setWaiting(false); return; }
+    const timer = window.setTimeout(() => setWaiting(true), 2500);
+    return () => window.clearTimeout(timer);
+  }, [busy]);
   const [rolling, setRolling] = useState(false);
   const [rollingReplay, setRollingReplay] = useState(false);
   const [optimistic, setOptimistic] = useState<{ version: number; game: NonNullable<RoomView['state']> } | null>(null);
@@ -154,7 +161,11 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const receiveRoom = useCallback((next: RoomView) => {
     connectionRestored();
     function apply() {
-      if (next.version <= latestRoom.current.version) return;
+      if (next.version < latestRoom.current.version) return;
+      if (next.version === latestRoom.current.version) {
+        if (next.mapKey) latestRoom.current = next;
+        return;
+      }
       if (latestRoom.current.status === 'lobby' && next.state && diceHost.isConnected) {
         lobbyDiceBounds.current = diceHost.getBoundingClientRect();
       }
@@ -168,7 +179,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const refresh = useCallback(() => {
     if (roomRefresh.current) return roomRefresh.current;
     const lastContact = roomContact.current;
-    roomRefresh.current = roomRequest<RoomView>({ type: 'get', roomId: initialRoom.id }).then((latest) => {
+    roomRefresh.current = roomRequest<RoomView>({ type: 'get', roomId: initialRoom.id }, latestRoom.current).then((latest) => {
       receiveRoom(latest);
       return latest.version;
     }).catch(() => {
@@ -205,7 +216,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
           return;
         }
         const { data, error } = await client.from('riskit_updates').select('version')
-          .eq('room_id', roomId).abortSignal(AbortSignal.timeout(3000)).maybeSingle();
+          .eq('room_id', roomId).abortSignal(AbortSignal.timeout(10_000)).maybeSingle();
         if (disposed) return;
         if (data) wantedVersion = Math.max(wantedVersion, data.version);
         if (!data || error || behind() || connectionFailures.current) await refresh();
@@ -221,8 +232,9 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       window.clearTimeout(timer);
       if (!available() || checking || requestInFlight.current) return;
       const failures = connectionFailures.current;
-      if (subscribed && !behind() && !failures && !needsVersionCheck) return;
-      const delay = failures ? Math.min(5000, 1100 * 2 ** (failures - 1)) : behind() ? 450 : client ? 1100 : 750;
+      // A socket can silently miss updates while it still reports SUBSCRIBED.
+      const delay = failures ? Math.min(8000, 1100 * 2 ** (failures - 1)) : behind() ? 450
+        : subscribed && !needsVersionCheck ? 12_000 : client ? 1500 : 750;
       timer = window.setTimeout(() => {
         subscribe();
         void checkVersion();
@@ -375,17 +387,18 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     }
     try {
       let next: RoomView;
+      const request = { ...body, roomId: room.id, requestId: randomId() };
       try {
-        next = await roomRequest<RoomView>({ ...body, roomId: room.id, requestId: randomId() });
+        next = await roomRequest<RoomView>(request, latestRoom.current);
       } catch (cause) {
         if (body.type !== 'act' || !(cause instanceof Error) || !cause.message.includes('refresh')) throw cause;
-        const latest = await roomRequest<RoomView>({ type: 'get', roomId: room.id });
+        const latest = await roomRequest<RoomView>({ type: 'get', roomId: room.id }, latestRoom.current);
         receiveRoom(latest);
         // A chat message can advance the room version without changing the game.
         // Only retry automatically when the authoritative game is unchanged.
         const reviewStillMatches = command?.type === 'review-trade' && latest.state?.trade?.id === command.tradeId;
         if (!reviewStillMatches && (JSON.stringify(latest.state) !== JSON.stringify(room.state) || JSON.stringify(latest.settings) !== JSON.stringify(room.settings))) throw cause;
-        next = await roomRequest<RoomView>({ ...body, version: latest.version, roomId: room.id, requestId: randomId() });
+        next = await roomRequest<RoomView>({ ...request, version: latest.version }, latest);
       }
       if (pause) await pause.ready;
       receiveRoom(next);
@@ -420,7 +433,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const sendMessage = async (text: string) => {
     const lastContact = roomContact.current;
     try {
-      const next = await roomRequest<RoomView>({ type: 'chat', roomId: room.id, requestId: randomId(), text });
+      const next = await roomRequest<RoomView>({ type: 'chat', roomId: room.id, requestId: randomId(), text }, latestRoom.current);
       receiveRoom(next);
       playSound('chatOut'); return true;
     } catch (cause) {
@@ -471,6 +484,15 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const displayDice = displayRoll?.dice ?? game?.dice ?? [1, 1];
   const hasExtraRoll = Boolean(game?.doubles && game.phase !== 'finished' && !current?.inJail);
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); setInspection(null); }, [room.status]);
+  useLayoutEffect(() => {
+    if (!finished) return;
+    setInspection(null);
+    setShowTrade(false);
+    setReviewOfferId(undefined);
+    setDrawer(null);
+    setSidebarTab('players');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [finished]);
   useEffect(() => {
     const known = new Set(previousChat.current.map((message) => message.id));
     const incoming = room.chat.filter((message) => !known.has(message.id) && message.seatId !== room.yourSeatId);
@@ -685,7 +707,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   // An update version is processed once; repeated fetches cannot restart the animation.
   }, [room.version]);
   useEffect(() => {
-    if (busy) return;
+    if (busy || connectionError) return;
     if (auctionWakeAt === undefined && !botPending) { localTurnEnded.current = 0; return; }
     if (auctionWakeAt === undefined && presentingTurn) return;
     const delay = auctionWakeAt !== undefined ? Math.max(120, auctionWakeAt - Date.now() - clockOffset)
@@ -694,7 +716,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     if (game?.phase === 'roll' && !botTradeRecipient && auctionWakeAt === undefined) localTurnEnded.current = 0;
     const timer = window.setTimeout(() => { void send({ type: 'continue-bots', version: room.version }); }, delay);
     return () => window.clearTimeout(timer);
-  }, [auctionWakeAt, clockOffset, botPending, botTradeRecipient, busy, game?.phase, presentingTurn, room.version]);
+  }, [auctionWakeAt, clockOffset, botPending, botTradeRecipient, busy, connectionError, game?.phase, presentingTurn, room.version]);
 
   const offer = game?.trade;
   const showReview = Boolean(offer && offer.id === reviewOfferId);
@@ -717,6 +739,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
     void act({ type: 'draw' });
   }, [game?.phase, myTurn, busy, moving, rolling, rollingReplay, room.version]);
   const roomControls = <div className="room-tools">
+    <ThemePicker compact />
     <button className="room-icon-button" aria-label="Leave room" title="Leave room" disabled={busy} onClick={() => void leave()}><ArrowLeft size={17} /></button>
     <button className="room-icon-button" aria-label={soundOn ? 'Mute sound' : 'Turn sound on'} title={soundOn ? 'Mute sound' : 'Turn sound on'} onClick={() => { setSoundEnabled(!soundOn); setSoundOn(!soundOn); }}>{soundOn ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>
     <button className="room-icon-button" aria-label="Refresh room" title="Refresh room" onClick={() => void refresh()}><RefreshCw size={17} /></button>
@@ -736,7 +759,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       { transform: `translate(${x}px, ${y}px) scale(${before.width / after.width})` },
       { transform: 'none' },
     ], { duration: 290, easing: 'cubic-bezier(.23, 1, .32, 1)' });
-  }, [room.status, choosingToken, diceHost]);
+  }, [room.status, choosingToken, finished, diceHost]);
   const reservedTokens = new Set(room.seats.filter((seat) => seat.id !== room.yourSeatId).flatMap((seat) => seat.token ? [seat.token] : []));
   const proposedToken = tokenDraft ?? mySeat?.token;
   const selectedToken = proposedToken && !reservedTokens.has(proposedToken) ? proposedToken : tokens.find((token) => !reservedTokens.has(token.id))!.id;
@@ -855,7 +878,8 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
   const drawerTitle = drawer ? drawerTitles[drawer] : drawerTitles.chat;
   return <main className="online-page" data-room-layout={layout}>
     {createPortal(<><Die value={displayDice[0]} rolling={diceRolling} direction={-1} /><Die value={displayDice[1]} rolling={diceRolling} /></>, diceHost)}
-    {connectionError && <div className="online-error" role="status">Connection interrupted. Trying to reconnect…</div>}{error && <div className="online-error" role="alert">{error}</div>}
+    {(connectionError || waiting) && <div className="sync-status" role="status">{connectionError ? 'Connection interrupted. Reconnecting…' : 'Waiting for the room…'}</div>}
+    {error && !connectionError && <div className="online-error" role="alert">{error}</div>}
     {room.status === 'lobby' && <div className="lobby-layout">
       {!compact && <div className="room-left">
         {sharePanel}
@@ -920,9 +944,14 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
       return <MovingToken key={player.id} index={index} side={side} offset={offset} color={playerColor(player.id)} name={player.name} animate={!teleporting.current[player.id]} motion={activeMotion?.id === player.id ? activeMotion : null} />;
     })}
       <div className="game-center" data-match-complete={finished || undefined}>
-        {finished ? <div className="match-result">
-          {won && <div className="victory-confetti" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} style={{ '--piece': index } as React.CSSProperties} />)}</div>}
-          <div className="match-trophy" aria-hidden="true"><PlayerAvatar color={playerColor(winner?.id)} /><Trophy size={22} /></div>
+        {/* The dice slot contains an imperatively attached portal host. Never reuse it for the trophy. */}
+        {finished ? <div key="result" className="match-result">
+          <div className="match-trophy" aria-hidden="true">
+            {won && <div className="victory-confetti">{Array.from({ length: 36 }, (_, i) => (
+              <i key={i} style={{ '--angle': `${i * 137.5}deg`, '--distance': `${14 + (i * 7) % 13}cqw`, animationDelay: `${120 + (i % 6) * 80}ms` } as React.CSSProperties} />
+            ))}</div>}
+            <PlayerAvatar color={playerColor(winner?.id)} /><Trophy size={22} />
+          </div>
           <h2 role="status">{won ? 'You win!' : `${winner?.name ?? 'A player'} wins!`}</h2>
           {!phone && rematchAction}
         </div> : <>
@@ -938,7 +967,7 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
         </div>
         </>}
       </div>
-    </div>{cardReveal && <div key={cardReveal.id} className={`card-reveal ${deckStyle(cardReveal.deckId)}`}>
+    </div>{!finished && cardReveal && <div key={cardReveal.id} className={`card-reveal ${deckStyle(cardReveal.deckId)}`}>
       <CardEmblem deckId={cardReveal.deckId} />
       <div className="card-copy" role="status"><span>{cardReveal.deck}</span><strong>{cardReveal.text}</strong></div>
       <button type="button" aria-label="Dismiss card" onClick={() => setCardReveal(null)}><X size={15} /></button>
@@ -963,13 +992,14 @@ export function OnlineGame({ initialRoom, inviteSecret, savedMap, onEditMap, onE
         <div className="player-list">{game.players.map((player) => {
           const balance = (game === room.state ? visibleCash[player.id] : undefined) ?? netCash(player, game.debt);
           const status = player.bankrupt ? "Bankrupt"
+            : player.id === winner?.id ? "Winner"
             : room.seats.some((seat) => seat.id === player.id && seat.away) ? "Away"
             : game.debt?.playerId === player.id ? "In debt"
             : player.inJail ? "In jail" : player.onVacation ? "On vacation"
             : player.id === current?.id ? "Playing now" : "Waiting";
           const impact = cashChanges[player.id];
-          return <div className={player.id === current?.id ? "player-row current" : "player-row"} key={player.id}>
-            <PlayerAvatar className="player-token" color={playerColor(player.id)} />
+          return <div className={player.id === (winner ?? current)?.id && !player.bankrupt ? "player-row current" : "player-row"} data-bankrupt={player.bankrupt || undefined} key={player.id}>
+            <PlayerAvatar className="player-token" color={playerColor(player.id)} bankrupt={player.bankrupt} />
             <div><strong>{player.name}{player.id === room.yourSeatId ? ' (you)' : ''}</strong><small>{status}</small></div>
             <b className={balance < 0 ? "cash-negative" : undefined}>{dollars(balance)}</b>
             {impact && <span key={impact.version} className={impact.amount < 0 ? "cash-impact loss" : "cash-impact gain"} aria-hidden="true">

@@ -9,8 +9,10 @@ import { MapEditor } from './MapEditor';
 import { OnlineGame } from './OnlineGame';
 import { Die } from './Die';
 import { HomeArtwork } from './HomeArtwork';
+import { restoreTheme, ThemePicker } from './ThemePicker';
 import { invitation, onlineConfigured, readInvitation, roomRequest, trackRoomTab, type RoomView } from './client/online';
 import { unlockSound } from './client/sound';
+import { limitedConnection } from './client/connection';
 import { parseInvitation, type Invitation } from './client/invitation-code';
 import type { PublicRoom } from './server/rooms';
 import { rankedRooms } from './client/matchmaking';
@@ -20,6 +22,7 @@ import './riskit-refresh.css';
 import './map-studio.css';
 import './board-layout.css';
 import './room-responsive.css';
+import './themes.css';
 
 type View = 'home' | 'editor' | 'online' | 'browse';
 const clone = <T,>(item: T): T => structuredClone(item);
@@ -111,6 +114,7 @@ function App() {
         {view !== 'home' && <span>riskit<span className="brand-dot">!</span></span>}
       </button>
       <nav aria-label="Main navigation"><button className={view === 'editor' ? 'active' : ''} onClick={() => setView('editor')}>Map editor</button></nav>
+      <ThemePicker />
     </header>}
     {view === 'home' && <main className="home-lobby"><HomeArtwork /><div className="home-die" aria-hidden="true"><Die value={5} /></div><h1>Riskit<span>!</span></h1><label className="sr-only" htmlFor="home-nickname">Your nickname</label><input id="home-nickname" maxLength={30} value={nickname} onChange={(event) => setNickname(event.target.value)} placeholder="Your nickname" />{pendingInvite ? <button className="primary home-play" disabled={!onlineConfigured || connecting || !nickname.trim()} onClick={() => void connect('join')}>Join game <ArrowRight size={19} /></button> : <button className="primary home-play" disabled={!onlineConfigured || connecting || !nickname.trim()} onClick={() => void connect('match')}>Play <ArrowRight size={19} /></button>}<div className="home-links"><button className="outline-button" disabled={!onlineConfigured || connecting} onClick={() => void browseRooms()}><UsersRound size={16} /> Public rooms</button><button className="outline-button" disabled={!onlineConfigured || connecting} onClick={() => { setShowJoin(!showJoin); setOnlineError(''); }}><KeyRound size={16} /> Join a room</button><button className="outline-button home-create" disabled={!onlineConfigured || connecting || !nickname.trim() || errors.length > 0} onClick={() => void connect('create')}>Create private game</button></div>{showJoin && <form className="join-link-form" onSubmit={(event) => { event.preventDefault(); try { const parsed = parseInvitation(joinLink.trim(), location.origin); if (!parsed) throw new Error(); void connect('join', undefined, parsed); } catch { setOnlineError('Enter the room code or invitation link.'); } }}><label htmlFor="join-link">Room code or invitation link</label><div><input id="join-link" value={joinLink} onChange={(event) => setJoinLink(event.target.value)} placeholder="Enter a code or paste a link" autoComplete="off" /><button className="primary" disabled={connecting || !nickname.trim() || !joinLink.trim()} type="submit">Join</button></div></form>}{onlineError && <p className="online-error" role="alert">{onlineError}</p>}{!onlineConfigured && <p className="online-error">Online rooms are not configured.</p>}</main>}
     {view === 'editor' && <MapEditor map={map} errors={errors} author={nickname.trim() || 'Guest'}
@@ -120,4 +124,11 @@ function App() {
   </div>;
 }
 
+restoreTheme();
+if (!limitedConnection()) {
+  const fonts = document.createElement('link');
+  fonts.rel = 'stylesheet';
+  fonts.href = 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&family=Yanone+Kaffeesatz:wght@400;700&display=swap';
+  document.head.append(fonts);
+}
 createRoot(document.getElementById('root')!).render(<App />);

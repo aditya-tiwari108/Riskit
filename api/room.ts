@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, leaveRoom, listPublicRooms, rematchRoom, removeBot, RoomCreationLimit, selectToken, sendChat, startRoom, updateLobby } from '../src/server/rooms.ts';
+import { actInRoom, addBot, continueBots, createRoom, getRoom, joinRoom, joinRoomByCode, leaveRoom, listPublicRooms, rematchRoom, removeBot, roomPayload, RoomCreationLimit, selectToken, sendChat, startRoom, updateLobby } from '../src/server/rooms.ts';
 import { SupabaseRoomStore } from '../src/server/supabase-store.ts';
 import { handleMapRequest, mapRequests } from '../src/server/map-library.ts';
 import { supabaseMaps } from '../src/server/supabase-maps.ts';
@@ -45,27 +45,34 @@ export default {
     const db = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const store = new SupabaseRoomStore(db); const user = data.user.id;
     try {
+      const snapshot = async (view: Awaited<ReturnType<typeof getRoom>>) =>
+        json(await roomPayload(view, request.headers.get('x-riskit-map'), request.headers.get('x-riskit-chat')));
+      // The first request may have committed even though its response was lost.
+      if (request.headers.has('x-riskit-retry') && 'requestId' in payload && 'roomId' in payload &&
+          await store.hasRequest(payload.roomId, payload.requestId)) {
+        return await snapshot(await getRoom(store, user, payload.roomId));
+      }
       switch (payload.type) {
         case 'list-maps': case 'get-map': case 'publish-map': case 'unpublish-map':
           return json(await handleMapRequest(supabaseMaps(db), user, payload));
         case 'create': return json(await createRoom(store, user, payload));
         case 'join': return json(await joinRoom(store, user, payload.roomId, payload.name, payload.secret));
         case 'join-code': return json(await joinRoomByCode(store, user, payload.code, payload.name));
-        case 'get': return json(await getRoom(store, user, payload.roomId));
-        case 'chat': return json(await sendChat(store, user, payload.roomId, payload.requestId, payload.text));
+        case 'get': return await snapshot(await getRoom(store, user, payload.roomId));
+        case 'chat': return await snapshot(await sendChat(store, user, payload.roomId, payload.requestId, payload.text));
         case 'list': return json(await listPublicRooms(store));
         case 'leave-lobby': case 'leave-room': return json(await leaveRoom(store, user, payload.roomId));
         case 'room-connection':
           await store.trackConnection(payload.roomId, user, payload.connectionId, payload.closed);
           return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
-        case 'add-bot': return json(await addBot(store, user, payload.roomId, payload.name, payload.requestId));
-        case 'remove-bot': return json(await removeBot(store, user, payload.roomId, payload.seatId, payload.requestId));
-        case 'update-lobby': return json(await updateLobby(store, user, payload.roomId, payload.version, payload.requestId, payload));
-        case 'select-token': return json(await selectToken(store, user, payload.roomId, payload.requestId, payload.token));
-        case 'start': return json(await startRoom(store, user, payload.roomId, payload.requestId));
-        case 'rematch': return json(await rematchRoom(store, user, payload.roomId, payload.requestId));
-        case 'act': return json(await actInRoom(store, user, payload.roomId, payload.version, payload.requestId, payload.command));
-        case 'continue-bots': return json(await continueBots(store, user, payload.roomId, payload.version, payload.requestId));
+        case 'add-bot': return await snapshot(await addBot(store, user, payload.roomId, payload.name, payload.requestId));
+        case 'remove-bot': return await snapshot(await removeBot(store, user, payload.roomId, payload.seatId, payload.requestId));
+        case 'update-lobby': return await snapshot(await updateLobby(store, user, payload.roomId, payload.version, payload.requestId, payload));
+        case 'select-token': return await snapshot(await selectToken(store, user, payload.roomId, payload.requestId, payload.token));
+        case 'start': return await snapshot(await startRoom(store, user, payload.roomId, payload.requestId));
+        case 'rematch': return await snapshot(await rematchRoom(store, user, payload.roomId, payload.requestId));
+        case 'act': return await snapshot(await actInRoom(store, user, payload.roomId, payload.version, payload.requestId, payload.command));
+        case 'continue-bots': return await snapshot(await continueBots(store, user, payload.roomId, payload.version, payload.requestId));
       }
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'The request could not be completed.';

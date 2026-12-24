@@ -27,7 +27,7 @@ export function RoomChat({ room, send, controls, canChat = true, compact = false
       followLatest.current = node.scrollHeight - node.scrollTop - node.clientHeight < 24;
     }}>{room.chat.length === 0 ? <p className="muted">No messages yet.</p> : room.chat.map((message) => (
       <div className={`chat-message${message.seatId === room.yourSeatId ? ' mine' : ''}`} key={message.id}>
-        <PlayerAvatar color={colors.get(message.seatId) ?? tokens[0].color} />
+        <PlayerAvatar color={colors.get(message.seatId) ?? tokens[0].color} bankrupt={room.state?.players.find(player => player.id === message.seatId)?.bankrupt} />
         <div className="chat-bubble"><strong>{message.name}</strong><p>{message.text}</p></div>
       </div>
     ))}</div>

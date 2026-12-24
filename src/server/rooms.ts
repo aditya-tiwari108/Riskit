@@ -55,6 +55,19 @@ function safeRoom(room: StoredRoom, userId: string) {
   return { id: room.id, yourSeatId: room.seats.find((seat) => seat.userId === userId)?.id, hostSeatId: room.seats.find((seat) => seat.userId === room.hostId)?.id, settings: room.settings, map: room.state?.map ?? room.map, status: room.status, seats: room.seats.map(({ id, name, isBot, token, away }) => ({ id, name, isBot, token, away })), state: room.state ? publicGameState(room.state) : null, version: room.version, serverTime: Date.now(), chat: room.chat ?? [] };
 }
 
+// Only compact already-filtered public views. Older clients keep receiving full snapshots.
+export async function roomPayload(view: ReturnType<typeof safeRoom>, mapKey?: string | null, chatId?: string | null) {
+  if (!mapKey) return view;
+  const key = await hash(JSON.stringify(view.map));
+  return {
+    ...view, mapKey: key,
+    map: key === mapKey ? undefined : view.map,
+    state: view.state ? { ...view.state, map: undefined } : null,
+    // Chat is append-only with a rolling history. A missed message changes the tail.
+    chat: chatId && chatId === view.chat.at(-1)?.id ? undefined : view.chat,
+  };
+}
+
 function excludeDepartedBidders(state: GameState, seats: Seat[], now: number): GameState {
   const auction = state.auction;
   if (!auction?.id || !auction.waiting || now >= auction.waiting.expiresAt) return state;
