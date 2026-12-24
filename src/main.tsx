@@ -110,7 +110,7 @@ function App() {
   return <div className="app-shell">
     {view !== 'online' && <header className="topbar">
       <button className="brand" onClick={() => setView('home')} aria-label="Riskit home">
-        <span className="brand-logo" aria-hidden="true" />
+        <img className="brand-logo" src="/riskit-mark.png" width={32} height={32} alt="" />
         {view !== 'home' && <span>riskit<span className="brand-dot">!</span></span>}
       </button>
       <nav aria-label="Main navigation"><button className={view === 'editor' ? 'active' : ''} onClick={() => setView('editor')}>Map editor</button></nav>

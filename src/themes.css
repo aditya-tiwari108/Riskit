@@ -1,5 +1,4 @@
 :root { background:var(--page); }
-.brand-logo { width:32px; height:32px; background:var(--brand-mark) center / contain no-repeat; }
 [data-theme] {
   --primary-bg:var(--accent);
   --table:color-mix(in srgb,var(--page) 68%,var(--surface));
